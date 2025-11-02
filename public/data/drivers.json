@@ -24,7 +24,8 @@
     "number": 13,
     "teamId": 2,
     "nationality": "ESP",
-    "image": "",
+    "image": "/images/drivers/hectorc.JPG",
+    "imagePosition": "50% 55%",
     "isReserve": false
   },
   {
@@ -34,7 +35,7 @@
     "teamId": 4,
     "nationality": "ESP",
     "image": "/images/drivers/estebanb.jpg",
-    "imagePosition": "50% 10%",
+    "imagePosition": "50% 22%",
     "isReserve": false
   },
   {
@@ -91,7 +92,8 @@
     "number": 7,
     "teamId": 2,
     "nationality": "POR",
-    "image": "",
+    "image": "/images/drivers/guillec.JPG",
+    "imagePosition": "50% 15%",
     "isReserve": false
   },
   {
@@ -139,7 +141,7 @@
     "teamId": null,
     "nationality": "ESP",
     "image": "/images/drivers/beti.jpg",
-    "imagePosition": "50% 27%",
+    "imagePosition": "50% 17%",
     "isReserve": true
   }
 
