@@ -6,7 +6,8 @@
     "teamId": 1,
     "nationality": "ESP",
     "image": "/images/drivers/aitors.JPG",
-    "isReserve": false
+    "isReserve": false,
+    "bio": "Cachau!"
   },
   {
     "id": 2,
@@ -16,7 +17,8 @@
     "nationality": "ESP",
     "image": "/images/drivers/ethanc.jpg",
     "imagePosition": "50% 40%",
-    "isReserve": false
+    "isReserve": false,
+    "bio": ""
   },
   {
     "id": 3,
@@ -26,7 +28,8 @@
     "nationality": "ESP",
     "image": "/images/drivers/hectorc.JPG",
     "imagePosition": "50% 55%",
-    "isReserve": false
+    "isReserve": false,
+    "bio": ""
   },
   {
     "id": 4,
@@ -36,7 +39,8 @@
     "nationality": "ESP",
     "image": "/images/drivers/estebanb.jpg",
     "imagePosition": "50% 22%",
-    "isReserve": false
+    "isReserve": false,
+    "bio": ""
   },
   {
     "id": 5,
@@ -45,7 +49,8 @@
     "teamId": 5,
     "nationality": "ESP",
     "image": "",
-    "isReserve": false
+    "isReserve": false,
+    "bio": ""
   },
   {
     "id": 6,
@@ -54,7 +59,8 @@
     "teamId": 4,
     "nationality": "USA",
     "image": "",
-    "isReserve": false
+    "isReserve": false,
+    "bio": ""
   },
   {
     "id": 7,
@@ -64,7 +70,8 @@
     "nationality": "ESP",
     "image": "/images/drivers/bernio.jpg",
     "imagePosition": "50% 0%",
-    "isReserve": false
+    "isReserve": false,
+    "bio": ""
   },
   {
     "id": 8,
@@ -74,7 +81,8 @@
     "nationality": "BEL",
     "image": "/images/drivers/davidb.jpg",
     "imagePosition": "50% 40%",
-    "isReserve": false
+    "isReserve": false,
+    "bio": ""
   },
   {
     "id": 9,
@@ -84,7 +92,8 @@
     "nationality": "BEL",
     "image": "/images/drivers/davidp.jpeg",
     "imagePosition": "50% 10%",
-    "isReserve": false
+    "isReserve": false,
+    "bio": ""
   },
   {
     "id": 10,
@@ -94,7 +103,8 @@
     "nationality": "POR",
     "image": "/images/drivers/guillec.JPG",
     "imagePosition": "50% 15%",
-    "isReserve": false
+    "isReserve": false,
+    "bio": ""
   },
   {
     "id": 11,
@@ -103,7 +113,8 @@
     "teamId": 5,
     "nationality": "ESP",
     "image": "",
-    "isReserve": false
+    "isReserve": false,
+    "bio": ""
   },
   {
     "id": 12,
@@ -123,7 +134,8 @@
     "nationality": "ESP",
     "image": "/images/drivers/flavioc.jpg",
     "imagePosition": "50% 30%",
-    "isReserve": true
+    "isReserve": true,
+    "bio": ""
   },
   {
     "id": 14,
@@ -132,7 +144,8 @@
     "teamId": null,
     "nationality": "ESP",
     "image": "",
-    "isReserve": true
+    "isReserve": true,
+    "bio": ""
   },
   {
     "id": 15,
@@ -142,7 +155,7 @@
     "nationality": "ESP",
     "image": "/images/drivers/beti.jpg",
     "imagePosition": "50% 17%",
-    "isReserve": true
+    "isReserve": true,
+    "bio": ""
   }
-
 ]

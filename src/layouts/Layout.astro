@@ -24,6 +24,11 @@ const socialImage = image ? new URL(image, Astro.site).href : undefined;
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
     
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Dancing+Script:wght@400;700&family=Satisfy&family=Great+Vibes&family=Allura&family=Monoton&family=Righteous&family=Alfa+Slab+One&display=swap" rel="stylesheet">
+    
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalURL} />
@@ -66,6 +71,7 @@ const socialImage = image ? new URL(image, Astro.site).href : undefined;
             <a href="/drivers" class="text-white hover:text-red-300 font-bold transition-colors uppercase text-sm">Pilotos</a>
             <a href="/teams" class="text-white hover:text-red-300 font-bold transition-colors uppercase text-sm">Equipos</a>
             <a href="/races" class="text-white hover:text-red-300 font-bold transition-colors uppercase text-sm">Carreras</a>
+            <a href="/driver-login" class="text-white hover:text-red-300 font-bold transition-colors uppercase text-sm">Mi Perfil</a>
             <!-- <a href="/admin" class="text-white hover:text-red-300 font-bold transition-colors uppercase text-sm">Admin</a> -->
           </div>
         </div>
@@ -78,7 +84,7 @@ const socialImage = image ? new URL(image, Astro.site).href : undefined;
           <a href="/drivers" class="text-white hover:text-red-300 font-bold transition-colors uppercase text-sm">Pilotos</a>
           <a href="/teams" class="text-white hover:text-red-300 font-bold transition-colors uppercase text-sm">Equipos</a>
           <a href="/races" class="text-white hover:text-red-300 font-bold transition-colors uppercase text-sm">Carreras</a>
-          <!-- <a href="/admin" class="text-white hover:text-red-300 font-bold transition-colors uppercase text-sm">Admin</a> -->
+          <a href="/driver-login" class="text-white hover:text-red-300 font-bold transition-colors uppercase text-sm">Mi Perfil</a>
         </div>
       </div>
     </nav>

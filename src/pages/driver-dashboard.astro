@@ -1,0 +1,1699 @@
+---
+import Layout from '../layouts/Layout.astro';
+import driversData from '../../public/data/drivers.json';
+import teams from '../../public/data/teams.json';
+import results from '../../public/data/results.json';
+import qualifying from '../../public/data/qualifying.json';
+import races from '../../public/data/races.json';
+import circuits from '../../public/data/circuits.json';
+
+const allDrivers = driversData;
+const allResults = results;
+const allQualifying = qualifying;
+
+const countryCodeMap: Record<string, string> = {
+  'ESP': 'es',
+  'USA': 'us',
+  'BEL': 'be',
+  'POR': 'pt',
+};
+
+function hexToRgba(hex: string, alpha: number) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function getContrastColor(hex: string) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.5 ? '#000000' : '#ffffff';
+}
+---
+
+<Layout title="Mi Panel de Piloto - Apex Karting" description="Panel personal de estadísticas del piloto">
+  <script is:inline src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <div id="dashboard-content" class="hidden">
+    <!-- Content will be loaded by JavaScript -->
+  </div>
+
+  <div id="not-logged-in" class="hidden">
+    <div class="max-w-2xl mx-auto text-center py-16">
+      <div class="bg-zinc-900/50 backdrop-blur-sm rounded-2xl p-12 border-2 border-zinc-800">
+        <svg class="w-20 h-20 mx-auto mb-6 text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+        </svg>
+        <h1 class="text-3xl font-bold mb-4">Acceso Requerido</h1>
+        <p class="text-zinc-400 mb-8">Debes iniciar sesión como piloto para ver tu panel de estadísticas.</p>
+        <a href="/driver-login" class="inline-block bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-lg transition-all uppercase">
+          Iniciar Sesión
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline define:vars={{ driversData, teams, results, qualifying, races, circuits, countryCodeMap, hexToRgba, getContrastColor }}>
+    console.log('Dashboard script loaded');
+    const loggedInDriverId = localStorage.getItem('loggedInDriverId');
+    console.log('Logged in driver ID:', loggedInDriverId);
+    
+    if (!loggedInDriverId) {
+      document.getElementById('not-logged-in').classList.remove('hidden');
+    } else {
+      console.log('Finding driver in data...');
+      const driver = driversData.find(d => d.id === parseInt(loggedInDriverId));
+      console.log('Driver found:', driver);
+      
+      if (!driver) {
+        // Invalid driver ID, clear localStorage and redirect
+        localStorage.removeItem('loggedInDriverId');
+        window.location.href = '/driver-login';
+      } else {
+        // Calculate stats
+        const driverResults = results.filter(r => r.driverId === driver.id);
+        const driverQualifying = qualifying.filter(q => q.driverId === driver.id);
+        
+        const totalPoints = driverResults.reduce((sum, r) => sum + r.points, 0);
+        const wins = driverResults.filter(r => r.position === 1 && !r.dnf).length;
+        const podiums = driverResults.filter(r => r.position <= 3 && !r.dnf).length;
+        const poles = driverQualifying.filter(q => q.position === 1 && !q.dnf).length;
+        const dnfs = driverResults.filter(r => r.dnf).length;
+        const totalRaces = driverResults.length;
+        const finishRate = totalRaces > 0 ? (((totalRaces - dnfs) / totalRaces) * 100).toFixed(1) : '0.0';
+        
+        // Calculate average position
+        const finishedRaces = driverResults.filter(r => !r.dnf);
+        const avgPosition = finishedRaces.length > 0 
+          ? (finishedRaces.reduce((sum, r) => sum + r.position, 0) / finishedRaces.length).toFixed(1)
+          : 'N/A';
+        
+        // Find fastest laps
+        const fastestLapsCount = driverResults.filter(r => {
+          if (r.dnf || !r.fastestLap) return false;
+          const raceResults = results.filter(res => res.raceId === r.raceId && !res.dnf);
+          const fastest = raceResults.reduce((fast, res) => {
+            if (!fast || res.fastestLap < fast.fastestLap) return res;
+            return fast;
+          }, null);
+          return fastest && fastest.driverId === driver.id;
+        }).length;
+        
+        // Championship position
+        const driverStandings = driversData.map(d => {
+          const dResults = results.filter(r => r.driverId === d.id);
+          const points = dResults.reduce((sum, r) => sum + r.points, 0);
+          return { driverId: d.id, points, name: d.name };
+        }).sort((a, b) => b.points - a.points);
+        
+        const championshipPosition = driverStandings.findIndex(d => d.driverId === driver.id) + 1;
+        
+        // Get team info
+        const defaultTeam = driver.teamId ? teams.find(t => t.id === driver.teamId) : null;
+        const displayColor = driver.isReserve ? '#71717a' : (defaultTeam?.color || '#71717a');
+        const team = driver.isReserve 
+          ? { id: 0, color: displayColor, name: 'Piloto Reserva', logo: '' } 
+          : (defaultTeam || { id: 0, color: '#71717a', name: 'Sin equipo', logo: '' });
+        
+        // Race history
+        const raceHistory = driverResults.map(result => {
+          const race = races.find(r => r.id === result.raceId);
+          const circuit = circuits.find(c => c.id === race?.circuitId);
+          const raceTeam = teams.find(t => t.id === (result.teamId || driver.teamId));
+          const qualyResult = driverQualifying.find(q => q.raceId === result.raceId);
+          const hadPole = qualyResult?.position === 1 && !qualyResult?.dnf;
+          
+          const raceResults = results.filter(r => r.raceId === result.raceId && !r.dnf);
+          const fastestInRace = raceResults.reduce((fastest, r) => {
+            if (!fastest || r.fastestLap < fastest.fastestLap) return r;
+            return fastest;
+          }, null);
+          const hadFastestLap = fastestInRace && fastestInRace.driverId === result.driverId && !result.dnf;
+          
+          return { ...result, race, circuit, raceTeam, hadPole, hadFastestLap };
+        }).sort((a, b) => (b.race?.round || 0) - (a.race?.round || 0));
+        
+        // Best/worst results
+        const finishedSorted = finishedRaces.sort((a, b) => a.position - b.position);
+        const bestFinish = finishedSorted.length > 0 ? finishedSorted[0].position : 'N/A';
+        const worstFinish = finishedSorted.length > 0 ? finishedSorted[finishedSorted.length - 1].position : 'N/A';
+        
+        // Recent form (last 5 races)
+        const recentRaces = raceHistory.slice(0, 5);
+        
+        // Calculate all drivers standings for comparison
+        const allDriversStandings = driversData.filter(d => !d.isReserve).map(d => {
+          const dResults = results.filter(r => r.driverId === d.id);
+          const dPoints = dResults.reduce((sum, r) => sum + r.points, 0);
+          const dWins = dResults.filter(r => r.position === 1 && !r.dnf).length;
+          const dTeam = teams.find(t => t.id === d.teamId);
+          return { 
+            id: d.id, 
+            name: d.name, 
+            points: dPoints,
+            wins: dWins,
+            teamColor: dTeam?.color || '#71717a',
+            isCurrentDriver: d.id === driver.id
+          };
+        }).sort((a, b) => b.points - a.points);
+        
+        // Points progression over races
+        const pointsProgression = [];
+        let cumulativePoints = 0;
+        const sortedRaceHistory = [...raceHistory].sort((a, b) => (a.race?.round || 0) - (b.race?.round || 0));
+        sortedRaceHistory.forEach(result => {
+          cumulativePoints += result.points;
+          pointsProgression.push({
+            round: result.race?.round || 0,
+            raceName: result.race?.name || 'Carrera',
+            points: cumulativePoints
+          });
+        });
+        
+        // Position distribution
+        const positionCounts = {};
+        finishedRaces.forEach(r => {
+          const pos = r.position;
+          positionCounts[pos] = (positionCounts[pos] || 0) + 1;
+        });
+        
+        // Head-to-head comparisons with teammates
+        const teammates = driversData.filter(d => 
+          d.teamId === driver.teamId && 
+          d.id !== driver.id && 
+          !d.isReserve &&
+          driver.teamId !== null
+        );
+        
+        const h2hComparisons = teammates.map(teammate => {
+          const teammateResults = results.filter(r => r.driverId === teammate.id);
+          const teammatePoints = teammateResults.reduce((sum, r) => sum + r.points, 0);
+          
+          // Find races where both competed
+          const commonRaces = driverResults.filter(myResult => 
+            teammateResults.some(tResult => tResult.raceId === myResult.raceId)
+          );
+          
+          let myBetterCount = 0;
+          let teammateBetterCount = 0;
+          
+          commonRaces.forEach(myResult => {
+            const teammateResult = teammateResults.find(tr => tr.raceId === myResult.raceId);
+            if (!myResult.dnf && !teammateResult?.dnf) {
+              if (myResult.position < teammateResult.position) myBetterCount++;
+              if (teammateResult.position < myResult.position) teammateBetterCount++;
+            } else if (myResult.dnf && !teammateResult?.dnf) {
+              teammateBetterCount++;
+            } else if (!myResult.dnf && teammateResult?.dnf) {
+              myBetterCount++;
+            }
+          });
+          
+          return {
+            name: teammate.name,
+            myWins: myBetterCount,
+            theirWins: teammateBetterCount,
+            myPoints: totalPoints,
+            theirPoints: teammatePoints
+          };
+        });
+        
+        // Qualifying vs Race performance
+        const qualyVsRaceData = driverResults.filter(r => !r.dnf).map(result => {
+          const qualyResult = driverQualifying.find(q => q.raceId === result.raceId);
+          if (qualyResult && !qualyResult.dnf) {
+            const positionsGained = qualyResult.position - result.position;
+            return {
+              raceName: races.find(race => race.id === result.raceId)?.name || 'Carrera',
+              qualyPos: qualyResult.position,
+              racePos: result.position,
+              positionsGained
+            };
+          }
+          return null;
+        }).filter(Boolean);
+        
+        const avgPositionsGained = qualyVsRaceData.length > 0
+          ? (qualyVsRaceData.reduce((sum, d) => sum + d.positionsGained, 0) / qualyVsRaceData.length).toFixed(1)
+          : '0.0';
+        
+        // ===== NEW FEATURES =====
+        
+        // 1. Best/Worst Circuits Analysis
+        const circuitPerformance = {};
+        driverResults.forEach(result => {
+          const race = races.find(r => r.id === result.raceId);
+          const circuitId = race?.circuitId;
+          if (!circuitId) return;
+          
+          if (!circuitPerformance[circuitId]) {
+            circuitPerformance[circuitId] = {
+              circuitId,
+              races: 0,
+              totalPosition: 0,
+              wins: 0,
+              podiums: 0,
+              dnfs: 0,
+              points: 0
+            };
+          }
+          
+          circuitPerformance[circuitId].races++;
+          circuitPerformance[circuitId].points += result.points;
+          if (!result.dnf) {
+            circuitPerformance[circuitId].totalPosition += result.position;
+            if (result.position === 1) circuitPerformance[circuitId].wins++;
+            if (result.position <= 3) circuitPerformance[circuitId].podiums++;
+          } else {
+            circuitPerformance[circuitId].dnfs++;
+          }
+        });
+        
+        const circuitStats = Object.values(circuitPerformance).map(perf => {
+          const circuit = circuits.find(c => c.id === perf.circuitId);
+          const finishedRaces = perf.races - perf.dnfs;
+          const avgPosition = finishedRaces > 0 ? perf.totalPosition / finishedRaces : 999;
+          return {
+            ...perf,
+            circuit,
+            avgPosition: avgPosition === 999 ? null : avgPosition.toFixed(1)
+          };
+        }).filter(s => s.circuit);
+        
+        const bestCircuits = [...circuitStats]
+          .filter(s => s.avgPosition !== null)
+          .sort((a, b) => parseFloat(a.avgPosition) - parseFloat(b.avgPosition))
+          .slice(0, 3);
+        
+        const worstCircuits = [...circuitStats]
+          .filter(s => s.avgPosition !== null)
+          .sort((a, b) => parseFloat(b.avgPosition) - parseFloat(a.avgPosition))
+          .slice(0, 3);
+        
+        // 2. Rivalry Tracker - Find closest championship rivals
+        const rivalryData = allDriversStandings
+          .filter(d => d.id !== driver.id)
+          .map(rival => {
+            const pointsGap = Math.abs(rival.points - totalPoints);
+            const rivalResults = results.filter(r => r.driverId === rival.id);
+            
+            // Head-to-head in common races
+            let driverAhead = 0;
+            let rivalAhead = 0;
+            
+            driverResults.forEach(myResult => {
+              const rivalResult = rivalResults.find(rr => rr.raceId === myResult.raceId);
+              if (rivalResult) {
+                if (!myResult.dnf && !rivalResult.dnf) {
+                  if (myResult.position < rivalResult.position) driverAhead++;
+                  if (rivalResult.position < myResult.position) rivalAhead++;
+                } else if (myResult.dnf && !rivalResult.dnf) {
+                  rivalAhead++;
+                } else if (!myResult.dnf && rivalResult.dnf) {
+                  driverAhead++;
+                }
+              }
+            });
+            
+            return {
+              ...rival,
+              pointsGap,
+              driverAhead,
+              rivalAhead,
+              totalBattles: driverAhead + rivalAhead
+            };
+          })
+          .sort((a, b) => a.pointsGap - b.pointsGap)
+          .slice(0, 3);
+        
+        // 3. Driver Rating System (0-100)
+        const calculateDriverRating = () => {
+          let rating = 50; // Base rating
+          
+          // Qualifying performance (max +15)
+          if (totalRaces > 0) {
+            const avgQualyPos = driverQualifying.filter(q => !q.dnf).length > 0
+              ? driverQualifying.filter(q => !q.dnf).reduce((sum, q) => sum + q.position, 0) / driverQualifying.filter(q => !q.dnf).length
+              : 12;
+            const qualyScore = Math.max(0, 15 - avgQualyPos);
+            rating += qualyScore;
+          }
+          
+          // Race craft - positions gained (max +15)
+          const posGained = parseFloat(avgPositionsGained);
+          const raceCraftScore = Math.min(15, Math.max(-10, posGained * 3));
+          rating += raceCraftScore;
+          
+          // Consistency - finish rate (max +10)
+          const consistencyScore = (parseFloat(finishRate) / 100) * 10;
+          rating += consistencyScore;
+          
+          // Results - wins, podiums, points (max +15)
+          const winScore = wins * 2;
+          const podiumScore = (podiums - wins) * 1;
+          const pointsScore = Math.min(5, totalPoints / 10);
+          rating += Math.min(15, winScore + podiumScore + pointsScore);
+          
+          return Math.min(100, Math.max(0, Math.round(rating)));
+        };
+        
+        const driverRating = calculateDriverRating();
+        
+        // Category ratings
+        const qualifyingRating = driverQualifying.filter(q => !q.dnf).length > 0
+          ? Math.min(100, Math.max(0, 100 - (driverQualifying.filter(q => !q.dnf).reduce((sum, q) => sum + q.position, 0) / driverQualifying.filter(q => !q.dnf).length) * 8))
+          : 50;
+        
+        const raceCraftRating = Math.min(100, Math.max(0, 50 + parseFloat(avgPositionsGained) * 10));
+        const consistencyRating = parseFloat(finishRate);
+        
+        // 4. Team Contribution
+        const teamResults = results.filter(r => {
+          const d = driversData.find(dr => dr.id === r.driverId);
+          return d && d.teamId === driver.teamId && !d.isReserve;
+        });
+        const teamTotalPoints = teamResults.reduce((sum, r) => sum + r.points, 0);
+        const teamContributionPercentage = teamTotalPoints > 0 ? ((totalPoints / teamTotalPoints) * 100).toFixed(1) : '0.0';
+        
+        // Team standings
+        const teamStandings = teams.map(t => {
+          const tResults = results.filter(r => {
+            const d = driversData.find(dr => dr.id === r.driverId);
+            return d && d.teamId === t.id && !d.isReserve;
+          });
+          return {
+            ...t,
+            points: tResults.reduce((sum, r) => sum + r.points, 0)
+          };
+        }).sort((a, b) => b.points - a.points);
+        
+        const myTeamPosition = teamStandings.findIndex(t => t.id === driver.teamId) + 1;
+        
+        // 5. Championship Projections
+        const remainingRaces = races.filter(r => r.status !== 'completed');
+        const maxPointsPerRace = 15; // Based on your points system
+        
+        const projections = {
+          bestCase: totalPoints + (remainingRaces.length * maxPointsPerRace),
+          worstCase: totalPoints,
+          remainingRaces: remainingRaces.length
+        };
+        
+        // Points needed for positions
+        const pointsNeeded = {};
+        [1, 2, 3].forEach(targetPos => {
+          if (championshipPosition > targetPos) {
+            const targetDriver = driverStandings[targetPos - 1];
+            const gap = targetDriver.points - totalPoints + 1;
+            pointsNeeded[targetPos] = gap > 0 ? gap : 0;
+          }
+        });
+        
+        // ===== ACHIEVEMENTS SYSTEM =====
+        const achievements = [];
+        
+        // Victory achievements
+        if (wins >= 1) achievements.push({ id: 'first_win', name: 'Primera Victoria', icon: '🏆', description: 'Consigue tu primera victoria', unlocked: true });
+        if (wins >= 3) achievements.push({ id: 'hat_trick', name: 'Hat-Trick', icon: '🎩', description: 'Consigue 3 victorias', unlocked: true });
+        if (wins >= 5) achievements.push({ id: 'pentacampeon', name: 'Pentacampeón', icon: '👑', description: 'Consigue 5 victorias', unlocked: true });
+        
+        // Podium achievements
+        if (podiums >= 1) achievements.push({ id: 'first_podium', name: 'Primer Podio', icon: '🥉', description: 'Consigue tu primer podio', unlocked: true });
+        if (podiums >= 5) achievements.push({ id: 'podium_regular', name: 'Habitué del Podio', icon: '🏅', description: 'Consigue 5 podios', unlocked: true });
+        if (podiums >= 10) achievements.push({ id: 'podium_master', name: 'Maestro del Podio', icon: '💎', description: 'Consigue 10 podios', unlocked: true });
+        
+        // Pole position achievements
+        if (poles >= 1) achievements.push({ id: 'first_pole', name: 'Primera Pole', icon: '🏁', description: 'Consigue tu primera pole position', unlocked: true });
+        if (poles >= 3) achievements.push({ id: 'pole_specialist', name: 'Especialista en Qualifying', icon: '⚡', description: 'Consigue 3 poles', unlocked: true });
+        
+        // Points achievements
+        if (totalPoints >= 50) achievements.push({ id: 'points_50', name: 'Medio Centenar', icon: '💯', description: 'Alcanza 50 puntos', unlocked: true });
+        if (totalPoints >= 100) achievements.push({ id: 'points_100', name: 'Centurión', icon: '💯', description: 'Alcanza 100 puntos', unlocked: true });
+        if (totalPoints >= 200) achievements.push({ id: 'points_200', name: 'Bicentenario', icon: '🌟', description: 'Alcanza 200 puntos', unlocked: true });
+        
+        // Special achievements
+        if (fastestLapsCount >= 1) achievements.push({ id: 'first_fastest', name: 'Velocista', icon: '🚀', description: 'Consigue tu primera vuelta rápida', unlocked: true });
+        if (fastestLapsCount >= 5) achievements.push({ id: 'speed_demon', name: 'Demonio de la Velocidad', icon: '⚡', description: 'Consigue 5 vueltas rápidas', unlocked: true });
+        
+        // Grand Slam (Pole + Win + Fastest Lap in same race)
+        const grandSlams = driverResults.filter(result => {
+          const qualyResult = driverQualifying.find(q => q.raceId === result.raceId);
+          const hadPole = qualyResult?.position === 1 && !qualyResult?.dnf;
+          const hadWin = result.position === 1 && !result.dnf;
+          const raceResults = results.filter(r => r.raceId === result.raceId && !r.dnf);
+          const fastestInRace = raceResults.reduce((fastest, r) => {
+            if (!fastest || r.fastestLap < fastest.fastestLap) return r;
+            return fastest;
+          }, null);
+          const hadFastestLap = fastestInRace && fastestInRace.driverId === result.driverId;
+          return hadPole && hadWin && hadFastestLap;
+        }).length;
+        if (grandSlams >= 1) achievements.push({ id: 'grand_slam', name: 'Grand Slam', icon: '💫', description: 'Pole + Victoria + Vuelta Rápida en una carrera', unlocked: true });
+        
+        // Consecutive wins
+        let currentStreak = 0;
+        let maxWinStreak = 0;
+        sortedRaceHistory.forEach(result => {
+          if (result.position === 1 && !result.dnf) {
+            currentStreak++;
+            maxWinStreak = Math.max(maxWinStreak, currentStreak);
+          } else {
+            currentStreak = 0;
+          }
+        });
+        if (maxWinStreak >= 2) achievements.push({ id: 'double_win', name: 'Doblete', icon: '🔥', description: 'Gana 2 carreras consecutivas', unlocked: true });
+        if (maxWinStreak >= 3) achievements.push({ id: 'triple_win', name: 'Triplete', icon: '🔥🔥', description: 'Gana 3 carreras consecutivas', unlocked: true });
+        
+        // Comeback (Start P5+ and win)
+        const comebacks = driverResults.filter(result => {
+          const qualyResult = driverQualifying.find(q => q.raceId === result.raceId);
+          return qualyResult && qualyResult.position >= 5 && result.position === 1 && !result.dnf;
+        }).length;
+        if (comebacks >= 1) achievements.push({ id: 'comeback_king', name: 'Rey de la Remontada', icon: '📈', description: 'Gana empezando P5 o más atrás', unlocked: true });
+        
+        // Consistency (Finish all races)
+        if (totalRaces >= 5 && dnfs === 0) achievements.push({ id: 'reliability', name: 'Fiabilidad Total', icon: '🛡️', description: 'Termina todas las carreras (mín. 5)', unlocked: true });
+        
+        // Championship achievements
+        if (championshipPosition === 1) achievements.push({ id: 'championship_leader', name: 'Líder del Campeonato', icon: '👑', description: 'Lidera el campeonato', unlocked: true });
+        if (championshipPosition <= 3) achievements.push({ id: 'championship_contender', name: 'Contendiente al Título', icon: '🥇', description: 'Top 3 en el campeonato', unlocked: true });
+        
+        // Perfect weekend (Pole + Win)
+        const perfectWeekends = driverResults.filter(result => {
+          const qualyResult = driverQualifying.find(q => q.raceId === result.raceId);
+          return qualyResult?.position === 1 && !qualyResult?.dnf && result.position === 1 && !result.dnf;
+        }).length;
+        if (perfectWeekends >= 1) achievements.push({ id: 'perfect_weekend', name: 'Fin de Semana Perfecto', icon: '⭐', description: 'Pole + Victoria', unlocked: true });
+        
+        // Underdog (Win from P10+)
+        const underdogWins = driverResults.filter(result => {
+          const qualyResult = driverQualifying.find(q => q.raceId === result.raceId);
+          return qualyResult && qualyResult.position >= 10 && result.position === 1 && !result.dnf;
+        }).length;
+        if (underdogWins >= 1) achievements.push({ id: 'underdog', name: 'David vs Goliat', icon: '🎯', description: 'Gana empezando P10 o más atrás', unlocked: true });
+        
+        // Locked achievements (not yet earned)
+        const lockedAchievements = [];
+        if (wins < 1) lockedAchievements.push({ id: 'first_win', name: 'Primera Victoria', icon: '🔒', description: 'Consigue tu primera victoria', unlocked: false });
+        if (wins < 3) lockedAchievements.push({ id: 'hat_trick', name: 'Hat-Trick', icon: '🔒', description: 'Consigue 3 victorias', unlocked: false });
+        if (wins < 5) lockedAchievements.push({ id: 'pentacampeon', name: 'Pentacampeón', icon: '🔒', description: 'Consigue 5 victorias', unlocked: false });
+        if (podiums < 1) lockedAchievements.push({ id: 'first_podium', name: 'Primer Podio', icon: '🔒', description: 'Consigue tu primer podio', unlocked: false });
+        if (grandSlams < 1) lockedAchievements.push({ id: 'grand_slam', name: 'Grand Slam', icon: '🔒', description: 'Pole + Victoria + Vuelta Rápida en una carrera', unlocked: false });
+        if (maxWinStreak < 2) lockedAchievements.push({ id: 'double_win', name: 'Doblete', icon: '🔒', description: 'Gana 2 carreras consecutivas', unlocked: false });
+        if (comebacks < 1) lockedAchievements.push({ id: 'comeback_king', name: 'Rey de la Remontada', icon: '🔒', description: 'Gana empezando P5 o más atrás', unlocked: false });
+        if (underdogWins < 1) lockedAchievements.push({ id: 'underdog', name: 'David vs Goliat', icon: '🔒', description: 'Gana empezando P10 o más atrás', unlocked: false });
+        
+        const teamColorRgba20 = hexToRgba(team.color, 0.12);
+        const teamColorRgba15 = hexToRgba(team.color, 0.08);
+        const teamColorRgba50 = hexToRgba(team.color, 0.3);
+        const teamColorRgba40 = hexToRgba(team.color, 0.25);
+        const teamColorRgba30 = hexToRgba(team.color, 0.18);
+        const headerTextColor = getContrastColor(team.color);
+        
+        // Build the HTML
+        const dashboardHTML = `
+          <div class="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+            <button onclick="history.back()" class="text-red-500 hover:text-red-400 transition-colors">
+              ← Volver atrás
+            </button>
+            <button id="logout-btn" class="bg-zinc-800 hover:bg-zinc-700 text-white font-bold py-2 px-6 rounded-lg transition-all border border-zinc-700 hover:border-red-500">
+              Cerrar Sesión
+            </button>
+          </div>
+
+          <!-- Driver Header -->
+          <div class="relative rounded-2xl p-8 md:p-10 mb-8 shadow-2xl overflow-hidden" style="background: linear-gradient(135deg, ${teamColorRgba20} 0%, #18181b 30%, #18181b 70%, ${teamColorRgba15} 100%)">
+            <div class="absolute top-0 left-0 w-full h-full rounded-2xl opacity-40 pointer-events-none" style="background: radial-gradient(circle at 20% 50%, ${teamColorRgba50} 0%, transparent 50%), radial-gradient(circle at 80% 80%, ${teamColorRgba40} 0%, transparent 50%)"></div>
+            
+            <div class="relative flex flex-col md:flex-row items-center md:items-start gap-8">
+              <div class="flex-1 text-center md:text-left">
+                <div class="text-sm uppercase font-bold text-zinc-500 mb-2">Panel de Piloto</div>
+                <div class="text-6xl md:text-7xl font-black mb-4" style="color: ${team.color}; text-shadow: 0 0 30px ${teamColorRgba40}">#${driver.number}</div>
+                <h1 class="text-5xl md:text-6xl font-black mb-6 tracking-tight" style="text-shadow: 0 0 20px ${teamColorRgba30}">${driver.name}</h1>
+                ${!driver.isReserve && defaultTeam ? `
+                  <a href="/teams/${defaultTeam.id}" class="inline-flex items-center gap-3 bg-zinc-950/50 backdrop-blur-sm rounded-full px-6 py-3 border border-zinc-700 hover:border-zinc-600 transition-all mb-4 group">
+                    <span class="w-4 h-4 rounded-full" style="background-color: ${defaultTeam.color}; box-shadow: 0 0 10px ${teamColorRgba40}"></span>
+                    <span class="text-xl font-semibold group-hover:text-white transition-colors" style="color: ${defaultTeam.color}">${defaultTeam.name}</span>
+                  </a>
+                ` : ''}
+                <div class="flex items-center justify-center md:justify-start gap-2 mb-4">
+                  <span class="fi fi-${countryCodeMap[driver.nationality] || 'xx'} text-4xl shadow-lg"></span>
+                </div>
+                
+                <!-- Profile Info -->
+                ${driver.bio || driver.favoriteQuote || driver.socialMedia?.instagram || driver.socialMedia?.twitter || driver.socialMedia?.youtube ? `
+                  <div class="mt-4 p-4 bg-zinc-900/50 rounded-lg border border-zinc-800">
+                    ${driver.bio ? `<p class="text-zinc-300 text-sm mb-3">${driver.bio}</p>` : ''}
+                    ${driver.favoriteQuote ? `<p class="text-zinc-400 text-sm italic mb-3">" ${driver.favoriteQuote} "</p>` : ''}
+                    ${driver.socialMedia?.instagram || driver.socialMedia?.twitter || driver.socialMedia?.youtube ? `
+                      <div class="flex gap-3 justify-center md:justify-start">
+                        ${driver.socialMedia?.instagram ? `<a href="https://instagram.com/${driver.socialMedia.instagram}" target="_blank" class="text-zinc-400 hover:text-pink-400 transition-colors"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg></a>` : ''}
+                        ${driver.socialMedia?.twitter ? `<a href="https://twitter.com/${driver.socialMedia.twitter}" target="_blank" class="text-zinc-400 hover:text-blue-400 transition-colors"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M23.953 4.57a10 10 0 01-2.825.775 4.958 4.958 0 002.163-2.723c-.951.555-2.005.959-3.127 1.184a4.92 4.92 0 00-8.384 4.482C7.69 8.095 4.067 6.13 1.64 3.162a4.822 4.822 0 00-.666 2.475c0 1.71.87 3.213 2.188 4.096a4.904 4.904 0 01-2.228-.616v.06a4.923 4.923 0 003.946 4.827 4.996 4.996 0 01-2.212.085 4.936 4.936 0 004.604 3.417 9.867 9.867 0 01-6.102 2.105c-.39 0-.779-.023-1.17-.067a13.995 13.995 0 007.557 2.209c9.053 0 13.998-7.496 13.998-13.985 0-.21 0-.42-.015-.63A9.935 9.935 0 0024 4.59z"/></svg></a>` : ''}
+                        ${driver.socialMedia?.youtube ? `<a href="https://youtube.com/${driver.socialMedia.youtube}" target="_blank" class="text-zinc-400 hover:text-red-500 transition-colors"><svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></a>` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : ''}
+                
+                <button id="edit-profile-btn" class="mt-4 text-sm text-zinc-400 hover:text-white transition-colors">
+                  ✏️ Editar Perfil
+                </button>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Edit Profile Modal -->
+          <div id="edit-profile-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-zinc-900 rounded-2xl p-8 max-w-2xl w-full border-2 border-zinc-800 max-h-[90vh] overflow-y-auto">
+              <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold" style="color: ${team.color}">Editar Perfil</h2>
+                <button id="close-modal-btn" class="text-zinc-400 hover:text-white transition-colors">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                  </svg>
+                </button>
+              </div>
+              
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-sm font-bold text-zinc-400 mb-2">Biografía</label>
+                  <textarea id="edit-bio" rows="3" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-3 text-white" placeholder="Cuéntanos sobre ti...">${driver.bio || ''}</textarea>
+                </div>
+                
+                <div>
+                  <label class="block text-sm font-bold text-zinc-400 mb-2">Frase Favorita</label>
+                  <input type="text" id="edit-quote" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-3 text-white" placeholder="Tu frase favorita..." value="${driver.favoriteQuote || ''}" />
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label class="block text-sm font-bold text-zinc-400 mb-2">Instagram</label>
+                    <input type="text" id="edit-instagram" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-3 text-white" placeholder="@usuario" value="${driver.socialMedia?.instagram || ''}" />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-bold text-zinc-400 mb-2">Twitter</label>
+                    <input type="text" id="edit-twitter" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-3 text-white" placeholder="@usuario" value="${driver.socialMedia?.twitter || ''}" />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-bold text-zinc-400 mb-2">YouTube</label>
+                    <input type="text" id="edit-youtube" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-3 text-white" placeholder="@canal" value="${driver.socialMedia?.youtube || ''}" />
+                  </div>
+                </div>
+                
+                <div class="bg-yellow-900/20 border border-yellow-700/50 rounded-lg p-4">
+                  <p class="text-sm text-yellow-400">⚠️ Nota: Los cambios se guardarán localmente en tu navegador. Para guardar permanentemente, contacta al administrador.</p>
+                </div>
+                
+                <div class="flex gap-4">
+                  <button id="save-profile-btn" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg transition-all uppercase">
+                    Guardar Cambios
+                  </button>
+                  <button id="cancel-modal-btn" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-white font-bold py-3 px-6 rounded-lg transition-all border border-zinc-700">
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Signature Customization Modal -->
+          <div id="signature-modal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-zinc-900 rounded-2xl p-8 max-w-3xl w-full border-2 border-zinc-800">
+              <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold" style="color: ${team.color}">✍️ Personaliza Tu Firma</h2>
+                <button id="close-signature-modal" class="text-zinc-400 hover:text-white transition-colors">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                  </svg>
+                </button>
+              </div>
+              
+              <div class="space-y-6">
+                <!-- Signature Preview -->
+                <div class="bg-zinc-800/50 rounded-xl p-8 border border-zinc-700">
+                  <div class="text-sm text-zinc-400 mb-4 text-center">Vista Previa</div>
+                  <div id="signature-preview" class="text-center py-6">
+                    <div id="preview-text" class="text-5xl font-bold italic" style="color: ${team.color}; font-family: 'Brush Script MT', cursive, serif;">
+                      ${driver.name}
+                    </div>
+                  </div>
+                </div>
+                
+                <!-- Customization Options -->
+                <div class="space-y-4">
+                  <div>
+                    <label class="block text-sm font-bold text-zinc-400 mb-2">Texto de la Firma</label>
+                    <input type="text" id="signature-input" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-3 text-white text-center text-xl" placeholder="Tu firma..." value="${driver.name}" />
+                  </div>
+                  
+                  <div>
+                    <label class="block text-sm font-bold text-zinc-400 mb-2">Estilo de Fuente</label>
+                    <select id="signature-font" class="w-full bg-zinc-800 border border-zinc-700 rounded-lg p-3 text-white">
+                      <option value="'Brush Script MT', cursive, serif">Script (Clásica)</option>
+                      <option value="'Lucida Handwriting', cursive">Handwriting</option>
+                      <option value="'Pacifico', cursive">Pacifico</option>
+                      <option value="'Dancing Script', cursive">Dancing Script</option>
+                      <option value="'Satisfy', cursive">Satisfy</option>
+                      <option value="'Great Vibes', cursive">Great Vibes</option>
+                      <option value="'Allura', cursive">Allura (Elegante)</option>
+                      <option value="'Monoton', cursive">Monoton (Retro)</option>
+                      <option value="'Righteous', cursive">Righteous (Bold)</option>
+                      <option value="'Alfa Slab One', cursive">Alfa Slab (Racing)</option>
+                    </select>
+                  </div>
+                  
+                  <div>
+                    <label class="block text-sm font-bold text-zinc-400 mb-2">Tamaño: <span id="size-value">5</span></label>
+                    <input type="range" id="signature-size" min="3" max="8" value="5" step="0.5" class="w-full" />
+                  </div>
+                  
+                  <div>
+                    <label class="block text-sm font-bold text-zinc-400 mb-2">Estilo</label>
+                    <div class="grid grid-cols-3 gap-3">
+                      <button class="signature-style-btn bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded-lg p-3 text-sm transition-all" data-italic="false" data-bold="false">
+                        Normal
+                      </button>
+                      <button class="signature-style-btn bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded-lg p-3 text-sm transition-all active" data-italic="true" data-bold="false">
+                        <em>Cursiva</em>
+                      </button>
+                      <button class="signature-style-btn bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 rounded-lg p-3 text-sm transition-all" data-italic="true" data-bold="true">
+                        <strong><em>Negrita Cursiva</em></strong>
+                      </button>
+                    </div>
+                  </div>
+                  
+                  <div class="bg-blue-900/20 border border-blue-700/50 rounded-lg p-4">
+                    <p class="text-sm text-blue-400">💡 Tip: Tu firma aparecerá en tu perfil de piloto. ¡Hazla única!</p>
+                  </div>
+                </div>
+                
+                <div class="flex gap-4">
+                  <button id="save-signature-btn" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg transition-all uppercase">
+                    Guardar Firma
+                  </button>
+                  <button id="reset-signature-btn" class="bg-zinc-800 hover:bg-zinc-700 text-white font-bold py-3 px-6 rounded-lg transition-all border border-zinc-700">
+                    Restablecer
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Primary Stats -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 text-center border-2 border-zinc-800 hover:border-red-500/50 transition-all">
+              <div class="text-4xl md:text-5xl font-black bg-gradient-to-br from-red-500 to-red-400 bg-clip-text text-transparent mb-2">${totalPoints}</div>
+              <div class="text-zinc-400 uppercase text-xs font-bold">Puntos</div>
+            </div>
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 text-center border-2 border-zinc-800 hover:border-yellow-500/50 transition-all">
+              <div class="text-4xl md:text-5xl font-black bg-gradient-to-br from-yellow-500 to-yellow-400 bg-clip-text text-transparent mb-2">${wins}</div>
+              <div class="text-zinc-400 uppercase text-xs font-bold">Victorias</div>
+            </div>
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 text-center border-2 border-zinc-800 hover:border-orange-500/50 transition-all">
+              <div class="text-4xl md:text-5xl font-black bg-gradient-to-br from-orange-500 to-orange-400 bg-clip-text text-transparent mb-2">${podiums}</div>
+              <div class="text-zinc-400 uppercase text-xs font-bold">Podios</div>
+            </div>
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 text-center border-2 border-zinc-800 hover:border-purple-500/50 transition-all">
+              <div class="text-4xl md:text-5xl font-black bg-gradient-to-br from-purple-500 to-purple-400 bg-clip-text text-transparent mb-2">${poles}</div>
+              <div class="text-zinc-400 uppercase text-xs font-bold">Poles</div>
+            </div>
+          </div>
+
+          <!-- Advanced Stats -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800">
+              <div class="text-zinc-400 uppercase text-xs font-bold mb-2">Posición en Campeonato</div>
+              <div class="text-3xl font-black" style="color: ${team.color}">#${championshipPosition}</div>
+            </div>
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800">
+              <div class="text-zinc-400 uppercase text-xs font-bold mb-2">Promedio de Posición</div>
+              <div class="text-3xl font-black text-white">${avgPosition}</div>
+            </div>
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800">
+              <div class="text-zinc-400 uppercase text-xs font-bold mb-2">Ratio de Finalización</div>
+              <div class="text-3xl font-black text-green-400">${finishRate}%</div>
+            </div>
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800">
+              <div class="text-zinc-400 uppercase text-xs font-bold mb-2">Carreras Totales</div>
+              <div class="text-3xl font-black text-white">${totalRaces}</div>
+            </div>
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800">
+              <div class="text-zinc-400 uppercase text-xs font-bold mb-2">Vueltas Rápidas</div>
+              <div class="text-3xl font-black text-purple-400">${fastestLapsCount}</div>
+            </div>
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800">
+              <div class="text-zinc-400 uppercase text-xs font-bold mb-2">Abandonos (DNF)</div>
+              <div class="text-3xl font-black text-red-400">${dnfs}</div>
+            </div>
+          </div>
+
+          <!-- Achievements -->
+          ${raceHistory.length > 0 ? `
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800 mb-8">
+              <h3 class="text-2xl font-bold mb-6" style="color: ${team.color}">🏆 Logros Desbloqueados (${achievements.length})</h3>
+              
+              <!-- Unlocked Achievements -->
+              ${achievements.length > 0 ? `
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 mb-6">
+                  ${achievements.map(ach => `
+                    <div class="bg-gradient-to-br from-yellow-900/30 to-zinc-800/50 rounded-lg p-4 border-2 border-yellow-600/50 text-center hover:scale-105 transition-transform">
+                      <div class="text-4xl mb-2">${ach.icon}</div>
+                      <div class="text-sm font-bold text-yellow-400 mb-1">${ach.name}</div>
+                      <div class="text-xs text-zinc-400">${ach.description}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : '<div class="text-center text-zinc-500 py-4">Compite en más carreras para desbloquear logros</div>'}
+              
+              <!-- Locked Achievements -->
+              ${lockedAchievements.length > 0 ? `
+                <div class="mt-6">
+                  <h4 class="text-sm font-bold text-zinc-400 mb-3">🔒 Logros Bloqueados (${lockedAchievements.length})</h4>
+                  <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                    ${lockedAchievements.slice(0, 10).map(ach => `
+                      <div class="bg-zinc-800/50 rounded-lg p-3 border border-zinc-700 text-center opacity-60">
+                        <div class="text-2xl mb-1">${ach.icon}</div>
+                        <div class="text-xs font-bold text-zinc-500">${ach.name}</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+          
+          <!-- Driver Signature -->
+          <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800 mb-8">
+            <h3 class="text-2xl font-bold mb-6" style="color: ${team.color}">✍️ Tu Firma de Piloto</h3>
+            <div id="signature-display" class="text-center py-8">
+              <div id="signature-text" class="text-4xl md:text-6xl font-bold italic mb-4" style="color: ${team.color}; font-family: 'Brush Script MT', cursive, serif;">
+                ${driver.name}
+              </div>
+              <div class="text-sm text-zinc-400">Personaliza tu firma de piloto</div>
+            </div>
+            <div class="flex justify-center gap-4">
+              <button id="customize-signature-btn" class="bg-zinc-800 hover:bg-zinc-700 text-white font-bold py-2 px-6 rounded-lg transition-all border border-zinc-700">
+                ✏️ Personalizar Firma
+              </button>
+            </div>
+          </div>
+
+          <!-- Driver Rating System -->
+          ${raceHistory.length > 0 ? `
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800 mb-8">
+              <h3 class="text-2xl font-bold mb-6" style="color: ${team.color}">⭐ Clasificación del Piloto</h3>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="text-center">
+                  <div class="text-7xl font-black mb-2" style="color: ${
+                    driverRating >= 80 ? '#22c55e' :
+                    driverRating >= 60 ? '#eab308' :
+                    driverRating >= 40 ? '#f97316' : '#ef4444'
+                  }">${driverRating}</div>
+                  <div class="text-sm text-zinc-400 uppercase font-bold">Clasificación General</div>
+                  <div class="mt-2 text-xs text-zinc-500">
+                    ${
+                      driverRating >= 90 ? 'Excepcional' :
+                      driverRating >= 80 ? 'Excelente' :
+                      driverRating >= 70 ? 'Muy Bueno' :
+                      driverRating >= 60 ? 'Bueno' :
+                      driverRating >= 50 ? 'Promedio' : 'En Desarrollo'
+                    }
+                  </div>
+                </div>
+                <div class="space-y-4">
+                  <div>
+                    <div class="flex justify-between mb-1">
+                      <span class="text-sm text-zinc-400">Qualifying</span>
+                      <span class="text-sm font-bold">${Math.round(qualifyingRating)}/100</span>
+                    </div>
+                    <div class="h-2 bg-zinc-800 rounded-full overflow-hidden">
+                      <div class="h-full rounded-full transition-all" style="width: ${qualifyingRating}%; background: linear-gradient(90deg, #8b5cf6, #a78bfa)"></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between mb-1">
+                      <span class="text-sm text-zinc-400">Habilidad en Carrera</span>
+                      <span class="text-sm font-bold">${Math.round(raceCraftRating)}/100</span>
+                    </div>
+                    <div class="h-2 bg-zinc-800 rounded-full overflow-hidden">
+                      <div class="h-full rounded-full transition-all" style="width: ${raceCraftRating}%; background: linear-gradient(90deg, #3b82f6, #60a5fa)"></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between mb-1">
+                      <span class="text-sm text-zinc-400">Consistencia</span>
+                      <span class="text-sm font-bold">${Math.round(consistencyRating)}/100</span>
+                    </div>
+                    <div class="h-2 bg-zinc-800 rounded-full overflow-hidden">
+                      <div class="h-full rounded-full transition-all" style="width: ${consistencyRating}%; background: linear-gradient(90deg, #10b981, #34d399)"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Best/Worst Circuits -->
+          ${(bestCircuits.length > 0 || worstCircuits.length > 0) ? `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+              ${bestCircuits.length > 0 ? `
+                <div class="bg-gradient-to-br from-green-900/20 to-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-green-800/50">
+                  <h3 class="text-xl font-bold mb-4" style="color: ${team.color}">🏆 Mejores Circuitos</h3>
+                  <div class="space-y-3">
+                    ${bestCircuits.map((stat, index) => `
+                      <div class="bg-zinc-800/50 rounded-lg p-4">
+                        <div class="flex items-center justify-between mb-2">
+                          <div>
+                            <div class="font-bold text-green-400">${index + 1}. ${stat.circuit.name}</div>
+                            <div class="text-xs text-zinc-400">${stat.circuit.location}</div>
+                          </div>
+                          <div class="text-right">
+                            <div class="text-2xl font-black text-green-400">P${stat.avgPosition}</div>
+                            <div class="text-xs text-zinc-500">promedio</div>
+                          </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                          <div>
+                            <div class="text-yellow-400 font-bold">${stat.wins}</div>
+                            <div class="text-zinc-500">Victorias</div>
+                          </div>
+                          <div>
+                            <div class="text-orange-400 font-bold">${stat.podiums}</div>
+                            <div class="text-zinc-500">Podios</div>
+                          </div>
+                          <div>
+                            <div class="text-blue-400 font-bold">${stat.points}</div>
+                            <div class="text-zinc-500">Puntos</div>
+                          </div>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+              ${worstCircuits.length > 0 ? `
+                <div class="bg-gradient-to-br from-red-900/20 to-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-red-800/50">
+                  <h3 class="text-xl font-bold mb-4" style="color: ${team.color}">📉 Circuitos a Mejorar</h3>
+                  <div class="space-y-3">
+                    ${worstCircuits.map((stat, index) => `
+                      <div class="bg-zinc-800/50 rounded-lg p-4">
+                        <div class="flex items-center justify-between mb-2">
+                          <div>
+                            <div class="font-bold text-red-400">${index + 1}. ${stat.circuit.name}</div>
+                            <div class="text-xs text-zinc-400">${stat.circuit.location}</div>
+                          </div>
+                          <div class="text-right">
+                            <div class="text-2xl font-black text-red-400">P${stat.avgPosition}</div>
+                            <div class="text-xs text-zinc-500">promedio</div>
+                          </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                          <div>
+                            <div class="text-zinc-400 font-bold">${stat.races}</div>
+                            <div class="text-zinc-500">Carreras</div>
+                          </div>
+                          <div>
+                            <div class="text-zinc-400 font-bold">${stat.dnfs}</div>
+                            <div class="text-zinc-500">DNFs</div>
+                          </div>
+                          <div>
+                            <div class="text-blue-400 font-bold">${stat.points}</div>
+                            <div class="text-zinc-500">Puntos</div>
+                          </div>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- Best/Worst Results -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div class="bg-gradient-to-br from-green-900/20 to-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-green-800/50">
+              <div class="text-green-400 uppercase text-xs font-bold mb-2">Mejor Resultado</div>
+              <div class="text-5xl font-black text-green-400">${bestFinish === 'N/A' ? bestFinish : 'P' + bestFinish}</div>
+            </div>
+            <div class="bg-gradient-to-br from-red-900/20 to-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-red-800/50">
+              <div class="text-red-400 uppercase text-xs font-bold mb-2">Peor Resultado</div>
+              <div class="text-5xl font-black text-red-400">${worstFinish === 'N/A' ? worstFinish : 'P' + worstFinish}</div>
+            </div>
+          </div>
+
+          <!-- Qualifying vs Race Performance -->
+          ${qualyVsRaceData.length > 0 ? `
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800 mb-8">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-bold" style="color: ${team.color}">⚡ Rendimiento Qualifying vs Carrera</h3>
+                <div class="text-right">
+                  <div class="text-2xl font-black" style="color: ${parseFloat(avgPositionsGained) >= 0 ? '#4ade80' : '#f87171'}">
+                    ${parseFloat(avgPositionsGained) >= 0 ? '+' : ''}${avgPositionsGained}
+                  </div>
+                  <div class="text-xs text-zinc-400">Posiciones promedio</div>
+                </div>
+              </div>
+              <div class="space-y-2">
+                ${qualyVsRaceData.slice(-8).reverse().map(data => `
+                  <div class="flex items-center gap-4 p-3 bg-zinc-800/50 rounded-lg">
+                    <div class="flex-1 text-sm text-zinc-300 truncate">${data.raceName}</div>
+                    <div class="flex items-center gap-3">
+                      <div class="text-center">
+                        <div class="text-xs text-zinc-500">Qualy</div>
+                        <div class="text-sm font-bold">P${data.qualyPos}</div>
+                      </div>
+                      <div class="text-zinc-600">→</div>
+                      <div class="text-center">
+                        <div class="text-xs text-zinc-500">Carrera</div>
+                        <div class="text-sm font-bold">P${data.racePos}</div>
+                      </div>
+                      <div class="min-w-[60px] text-right font-bold text-sm ${
+                        data.positionsGained > 0 ? 'text-green-400' : 
+                        data.positionsGained < 0 ? 'text-red-400' : 'text-zinc-500'
+                      }">
+                        ${data.positionsGained > 0 ? '+' : ''}${data.positionsGained}
+                      </div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Charts Section -->
+          ${raceHistory.length > 0 ? `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+              <!-- Points Progression Chart -->
+              <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800">
+                <h3 class="text-xl font-bold mb-4" style="color: ${team.color}">📈 Progresión de Puntos</h3>
+                <canvas id="pointsChart" class="max-h-64"></canvas>
+              </div>
+              
+              <!-- Position Distribution Chart -->
+              <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800">
+                <h3 class="text-xl font-bold mb-4" style="color: ${team.color}">📊 Distribución de Posiciones</h3>
+                <canvas id="positionsChart" class="max-h-64"></canvas>
+              </div>
+            </div>
+
+            <!-- Championship Comparison -->
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800 mb-8">
+              <h3 class="text-xl font-bold mb-6" style="color: ${team.color}">🏆 Comparación con el Campeonato</h3>
+              <div class="space-y-3">
+                ${allDriversStandings.slice(0, 10).map((d, index) => {
+                  const maxPoints = allDriversStandings[0].points || 1;
+                  const percentage = (d.points / maxPoints) * 100;
+                  return `
+                    <div class="flex items-center gap-4 ${d.isCurrentDriver ? 'bg-zinc-800/80 rounded-lg p-2 border-2' : ''}" style="${d.isCurrentDriver ? `border-color: ${team.color}` : ''}">
+                      <div class="text-lg font-bold w-8 text-center" style="color: ${d.isCurrentDriver ? team.color : '#71717a'}">${index + 1}</div>
+                      <div class="flex-1">
+                        <div class="flex items-center justify-between mb-1">
+                          <span class="font-semibold ${d.isCurrentDriver ? 'text-white' : 'text-zinc-300'}">${d.name}</span>
+                          <span class="font-bold" style="color: ${d.teamColor}">${d.points} pts</span>
+                        </div>
+                        <div class="h-2 bg-zinc-800 rounded-full overflow-hidden">
+                          <div class="h-full rounded-full transition-all" style="width: ${percentage}%; background: ${d.teamColor}"></div>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Teammate Comparison -->
+          ${h2hComparisons.length > 0 ? `
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800 mb-8">
+              <h3 class="text-xl font-bold mb-6" style="color: ${team.color}">👥 Comparación con Compañero de Equipo</h3>
+              ${h2hComparisons.map(h2h => `
+                <div class="mb-6 last:mb-0">
+                  <div class="text-center mb-4">
+                    <div class="text-lg font-bold text-white">${driver.name} vs ${h2h.name}</div>
+                  </div>
+                  
+                  <!-- Head to Head Wins -->
+                  <div class="grid grid-cols-3 gap-4 mb-4">
+                    <div class="text-center p-4 bg-gradient-to-br from-green-900/30 to-zinc-800/50 rounded-lg border border-green-800/50">
+                      <div class="text-3xl font-black text-green-400">${h2h.myWins}</div>
+                      <div class="text-xs text-zinc-400">Victorias H2H</div>
+                    </div>
+                    <div class="flex items-center justify-center">
+                      <div class="text-2xl font-bold text-zinc-600">VS</div>
+                    </div>
+                    <div class="text-center p-4 bg-gradient-to-br from-red-900/30 to-zinc-800/50 rounded-lg border border-red-800/50">
+                      <div class="text-3xl font-black text-red-400">${h2h.theirWins}</div>
+                      <div class="text-xs text-zinc-400">Victorias H2H</div>
+                    </div>
+                  </div>
+                  
+                  <!-- Points Comparison -->
+                  <div class="bg-zinc-800/50 rounded-lg p-4">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-sm font-semibold">${driver.name}</span>
+                      <span class="font-bold" style="color: ${team.color}">${h2h.myPoints} pts</span>
+                    </div>
+                    <div class="h-3 bg-zinc-900 rounded-full overflow-hidden mb-3">
+                      <div class="h-full rounded-full" style="width: ${(h2h.myPoints / (h2h.myPoints + h2h.theirPoints || 1)) * 100}%; background: ${team.color}"></div>
+                    </div>
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-sm font-semibold">${h2h.name}</span>
+                      <span class="font-bold" style="color: ${team.color}">${h2h.theirPoints} pts</span>
+                    </div>
+                    <div class="h-3 bg-zinc-900 rounded-full overflow-hidden">
+                      <div class="h-full rounded-full" style="width: ${(h2h.theirPoints / (h2h.myPoints + h2h.theirPoints || 1)) * 100}%; background: ${hexToRgba(team.color, 0.5)}"></div>
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <!-- Rivalry Tracker -->
+          ${rivalryData.length > 0 && raceHistory.length > 0 ? `
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800 mb-8">
+              <h3 class="text-xl font-bold mb-6" style="color: ${team.color}">⚔️ Rivalidades del Campeonato</h3>
+              <div class="space-y-4">
+                ${rivalryData.map(rival => `
+                  <div class="bg-zinc-800/50 rounded-lg p-4">
+                    <div class="flex items-center justify-between mb-3">
+                      <div class="flex items-center gap-3">
+                        <div class="text-lg font-bold" style="color: ${rival.teamColor}">${rival.name}</div>
+                        <span class="text-xs bg-zinc-700 px-2 py-1 rounded">${rival.points} pts</span>
+                      </div>
+                      <div class="text-right">
+                        <div class="text-sm text-zinc-400">Diferencia</div>
+                        <div class="text-xl font-bold ${
+                          rival.points > totalPoints ? 'text-red-400' : 'text-green-400'
+                        }">${rival.points > totalPoints ? '+' : ''}${rival.points - totalPoints} pts</div>
+                      </div>
+                    </div>
+                    ${rival.totalBattles > 0 ? `
+                      <div class="grid grid-cols-3 gap-4 mt-3">
+                        <div class="text-center p-2 bg-green-900/30 rounded border border-green-800/50">
+                          <div class="text-2xl font-black text-green-400">${rival.driverAhead}</div>
+                          <div class="text-xs text-zinc-400">Tú adelante</div>
+                        </div>
+                        <div class="flex items-center justify-center">
+                          <div class="text-zinc-600 font-bold">VS</div>
+                        </div>
+                        <div class="text-center p-2 bg-red-900/30 rounded border border-red-800/50">
+                          <div class="text-2xl font-black text-red-400">${rival.rivalAhead}</div>
+                          <div class="text-xs text-zinc-400">Rival adelante</div>
+                        </div>
+                      </div>
+                    ` : '<div class="text-center text-sm text-zinc-500 mt-2">Sin batallas directas aún</div>'}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Team Contribution -->
+          ${!driver.isReserve && driver.teamId && raceHistory.length > 0 ? `
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800 mb-8">
+              <h3 class="text-xl font-bold mb-6" style="color: ${team.color}">👥 Contribución al Equipo</h3>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="text-center p-6 bg-zinc-800/50 rounded-lg">
+                  <div class="text-5xl font-black mb-2" style="color: ${team.color}">${teamContributionPercentage}%</div>
+                  <div class="text-sm text-zinc-400">de los puntos del equipo</div>
+                </div>
+                <div class="text-center p-6 bg-zinc-800/50 rounded-lg">
+                  <div class="text-5xl font-black mb-2 text-white">${totalPoints}</div>
+                  <div class="text-sm text-zinc-400">de ${teamTotalPoints} pts totales</div>
+                </div>
+                <div class="text-center p-6 bg-zinc-800/50 rounded-lg">
+                  <div class="text-5xl font-black mb-2" style="color: ${team.color}">P${myTeamPosition}</div>
+                  <div class="text-sm text-zinc-400">Posición del equipo</div>
+                </div>
+              </div>
+              <div class="mt-6">
+                <h4 class="text-sm font-bold text-zinc-400 mb-3">Campeonato de Constructores</h4>
+                <div class="space-y-2">
+                  ${teamStandings.slice(0, 6).map((t, index) => {
+                    const isMyTeam = t.id === driver.teamId;
+                    const maxPoints = teamStandings[0].points || 1;
+                    const percentage = (t.points / maxPoints) * 100;
+                    return `
+                      <div class="flex items-center gap-3 ${isMyTeam ? 'bg-zinc-800/80 rounded-lg p-2 border' : ''}" style="${isMyTeam ? `border-color: ${t.color}` : ''}">
+                        <div class="text-sm font-bold w-6 text-center" style="color: ${t.color}">${index + 1}</div>
+                        <div class="flex-1">
+                          <div class="flex items-center justify-between mb-1">
+                            <span class="text-sm font-semibold ${isMyTeam ? 'text-white' : 'text-zinc-300'}">${t.name}</span>
+                            <span class="text-sm font-bold" style="color: ${t.color}">${t.points} pts</span>
+                          </div>
+                          <div class="h-1.5 bg-zinc-800 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full" style="width: ${percentage}%; background: ${t.color}"></div>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Championship Projections -->
+          ${raceHistory.length > 0 && remainingRaces.length > 0 ? `
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800 mb-8">
+              <h3 class="text-xl font-bold mb-6" style="color: ${team.color}">📊 Proyecciones del Campeonato</h3>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <div class="bg-gradient-to-br from-green-900/20 to-zinc-800/50 rounded-lg p-6 border border-green-800/50 text-center">
+                  <div class="text-sm text-green-400 mb-2 uppercase font-bold">Mejor Escenario</div>
+                  <div class="text-4xl font-black text-green-400 mb-1">${projections.bestCase}</div>
+                  <div class="text-xs text-zinc-400">puntos máximos posibles</div>
+                </div>
+                <div class="bg-gradient-to-br from-blue-900/20 to-zinc-800/50 rounded-lg p-6 border border-blue-800/50 text-center">
+                  <div class="text-sm text-blue-400 mb-2 uppercase font-bold">Puntuación Actual</div>
+                  <div class="text-4xl font-black text-white mb-1">${totalPoints}</div>
+                  <div class="text-xs text-zinc-400">P${championshipPosition} en campeonato</div>
+                </div>
+                <div class="bg-gradient-to-br from-yellow-900/20 to-zinc-800/50 rounded-lg p-6 border border-yellow-800/50 text-center">
+                  <div class="text-sm text-yellow-400 mb-2 uppercase font-bold">Carreras Restantes</div>
+                  <div class="text-4xl font-black text-yellow-400 mb-1">${projections.remainingRaces}</div>
+                  <div class="text-xs text-zinc-400">${projections.remainingRaces * maxPointsPerRace} pts en juego</div>
+                </div>
+              </div>
+              ${Object.keys(pointsNeeded).length > 0 ? `
+                <div class="bg-zinc-800/50 rounded-lg p-6">
+                  <h4 class="text-sm font-bold text-zinc-400 mb-4">Puntos Necesarios para Alcanzar</h4>
+                  <div class="space-y-3">
+                    ${Object.entries(pointsNeeded).map(([pos, pts]) => `
+                      <div class="flex items-center justify-between p-3 bg-zinc-900/50 rounded">
+                        <div class="flex items-center gap-3">
+                          <div class="text-2xl font-black" style="color: ${
+                            pos === '1' ? '#facc15' :
+                            pos === '2' ? '#d1d5db' : '#fb923c'
+                          }">P${pos}</div>
+                          <div class="text-sm text-zinc-400">${driverStandings[parseInt(pos) - 1].name}</div>
+                        </div>
+                        <div class="text-right">
+                          <div class="text-xl font-bold text-red-400">+${pts}</div>
+                          <div class="text-xs text-zinc-500">puntos</div>
+                        </div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- What-If Scenario Calculator -->
+          ${raceHistory.length > 0 && remainingRaces.length > 0 ? `
+            <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl p-6 border border-zinc-800 mb-8">
+              <h3 class="text-xl font-bold mb-6" style="color: ${team.color}">🎯 Simulador "¿Qué Pasaría Si...?"</h3>
+              <div class="space-y-4">
+                <div class="bg-zinc-800/50 rounded-lg p-4">
+                  <div class="mb-3">
+                    <label class="text-sm text-zinc-400 mb-2 block">Si gano las próximas <span id="sim-races-count">1</span> carreras:</label>
+                    <input type="range" id="sim-races-slider" min="1" max="${Math.min(5, remainingRaces.length)}" value="1" class="w-full" />
+                  </div>
+                  <div class="grid grid-cols-2 gap-4">
+                    <div class="text-center p-4 bg-green-900/20 rounded border border-green-800/50">
+                      <div class="text-3xl font-black text-green-400" id="sim-new-points">${totalPoints + maxPointsPerRace}</div>
+                      <div class="text-xs text-zinc-400">Puntos Totales</div>
+                    </div>
+                    <div class="text-center p-4 bg-blue-900/20 rounded border border-blue-800/50">
+                      <div class="text-3xl font-black text-blue-400" id="sim-new-position">-</div>
+                      <div class="text-xs text-zinc-400">Posición Estimada</div>
+                    </div>
+                  </div>
+                </div>
+                <div class="bg-zinc-800/50 rounded-lg p-4">
+                  <p class="text-sm text-zinc-400 italic">💡 Ajusta el deslizador para simular diferentes escenarios de victorias</p>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Recent Form -->
+          ${recentRaces.length > 0 ? `
+            <div class="relative rounded-2xl p-6 md:p-8 mb-8" style="background: linear-gradient(135deg, ${teamColorRgba20} 0%, #18181b 30%, #18181b 70%, ${teamColorRgba15} 100%)">
+              <h2 class="text-2xl font-bold mb-6 pl-4" style="color: ${team.color}; border-left: 4px solid ${team.color}">Últimas 5 Carreras</h2>
+              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                ${recentRaces.map(result => `
+                  <div class="bg-zinc-900/50 backdrop-blur-sm rounded-lg p-4 border border-zinc-800 hover:border-zinc-700 transition-all">
+                    <div class="text-xs text-zinc-500 mb-2">${result.race?.name || 'Carrera'}</div>
+                    <div class="flex items-center justify-between">
+                      <span class="text-2xl font-black ${result.dnf ? 'text-red-400' : result.position === 1 ? 'text-yellow-400' : result.position <= 3 ? 'text-orange-400' : 'text-white'}">
+                        ${result.dnf ? 'DNF' : 'P' + result.position}
+                      </span>
+                      <span class="text-sm font-bold text-zinc-400">${result.points} pts</span>
+                    </div>
+                    ${result.hadPole ? '<div class="mt-2 text-xs text-purple-400">🏁 Pole Position</div>' : ''}
+                    ${result.hadFastestLap ? '<div class="mt-2 text-xs text-purple-400">⚡ Vuelta Rápida</div>' : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Full Race History -->
+          ${raceHistory.length > 0 ? `
+            <div class="relative rounded-2xl p-6 md:p-8" style="background: linear-gradient(135deg, ${teamColorRgba20} 0%, #18181b 30%, #18181b 70%, ${teamColorRgba15} 100%)">
+              <h2 class="text-2xl font-bold mb-6 pl-4" style="color: ${team.color}; border-left: 4px solid ${team.color}">Historial Completo</h2>
+              <div class="bg-zinc-900/50 backdrop-blur-sm rounded-xl overflow-hidden border border-zinc-800">
+                <div class="overflow-x-auto">
+                  <table class="w-full">
+                    <thead style="background: linear-gradient(135deg, ${team.color}, ${teamColorRgba40}); color: ${headerTextColor}">
+                      <tr>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-xs" style="color: ${headerTextColor}">Ronda</th>
+                        <th class="px-4 py-3 text-left font-bold uppercase text-xs" style="color: ${headerTextColor}">Carrera</th>
+                        <th class="px-4 py-3 text-center font-bold uppercase text-xs" style="color: ${headerTextColor}">Pos</th>
+                        <th class="px-4 py-3 text-center font-bold uppercase text-xs" style="color: ${headerTextColor}">Pts</th>
+                        <th class="px-4 py-3 text-center font-bold uppercase text-xs hidden md:table-cell" style="color: ${headerTextColor}">V. Rápida</th>
+                        <th class="px-4 py-3 text-center font-bold uppercase text-xs" style="color: ${headerTextColor}">Pole</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${raceHistory.map((result, index) => `
+                        <tr class="border-b border-zinc-800 hover:bg-zinc-800/50 transition-all ${index % 2 === 0 ? 'bg-zinc-900/30' : ''}">
+                          <td class="px-4 py-3 font-bold" style="color: ${team.color}">${result.race?.round || 'N/A'}</td>
+                          <td class="px-4 py-3">
+                            <div class="font-bold text-sm">${result.race?.name || 'N/A'}</div>
+                            <div class="text-xs text-zinc-400">${result.circuit?.name || ''}</div>
+                          </td>
+                          <td class="px-4 py-3 text-center">
+                            <span class="inline-flex items-center justify-center w-8 h-8 rounded-full font-bold text-sm ${
+                              result.dnf ? 'bg-red-500/20 text-red-400 border border-red-500' : 
+                              result.position === 1 ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500' : 
+                              result.position === 2 ? 'bg-gray-400/20 text-gray-300 border border-gray-400' : 
+                              result.position === 3 ? 'bg-orange-600/20 text-orange-400 border border-orange-600' : 
+                              'bg-zinc-800 text-zinc-300'
+                            }">
+                              ${result.dnf ? 'DNF' : result.position}
+                            </span>
+                          </td>
+                          <td class="px-4 py-3 text-center font-bold">${result.points}</td>
+                          <td class="px-4 py-3 text-center font-mono text-xs hidden md:table-cell">
+                            ${result.hadFastestLap ? `<span class="text-purple-400">⚡ ${result.fastestLap}</span>` : `<span class="text-zinc-400">${result.fastestLap || '-'}</span>`}
+                          </td>
+                          <td class="px-4 py-3 text-center">
+                            ${result.hadPole ? `<span class="inline-flex items-center justify-center w-6 h-6 rounded-full font-bold text-sm" style="background-color: ${team.color}20; color: ${team.color}; border: 2px solid ${team.color}">✓</span>` : ''}
+                          </td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div class="text-center py-12 text-zinc-500">
+              <p class="text-lg">Aún no tienes carreras registradas.</p>
+              <p class="text-sm mt-2">¡Espera a que se registren tus primeros resultados!</p>
+            </div>
+          `}
+        `;
+        
+        console.log('Inserting dashboard HTML...');
+        document.getElementById('dashboard-content').innerHTML = dashboardHTML;
+        document.getElementById('dashboard-content').classList.remove('hidden');
+        console.log('Dashboard displayed');
+        
+        // Initialize Charts (wait for Chart.js to load)
+        setTimeout(() => {
+        if (raceHistory.length > 0 && typeof Chart !== 'undefined') {
+          // Points Progression Chart
+          const pointsCtx = document.getElementById('pointsChart');
+          if (pointsCtx) {
+            new Chart(pointsCtx, {
+              type: 'line',
+              data: {
+                labels: pointsProgression.map(p => `R${p.round}`),
+                datasets: [{
+                  label: 'Puntos Acumulados',
+                  data: pointsProgression.map(p => p.points),
+                  borderColor: team.color,
+                  backgroundColor: hexToRgba(team.color, 0.1),
+                  borderWidth: 3,
+                  fill: true,
+                  tension: 0.4,
+                  pointRadius: 5,
+                  pointHoverRadius: 8,
+                  pointBackgroundColor: team.color,
+                  pointBorderColor: '#fff',
+                  pointBorderWidth: 2
+                }]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                  legend: {
+                    display: false
+                  },
+                  tooltip: {
+                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    titleColor: '#fff',
+                    bodyColor: '#fff',
+                    borderColor: team.color,
+                    borderWidth: 1,
+                    padding: 12,
+                    displayColors: false,
+                    callbacks: {
+                      title: (items) => {
+                        const index = items[0].dataIndex;
+                        return pointsProgression[index].raceName;
+                      },
+                      label: (context) => {
+                        return `Puntos: ${context.parsed.y}`;
+                      }
+                    }
+                  }
+                },
+                scales: {
+                  y: {
+                    beginAtZero: true,
+                    ticks: {
+                      color: '#a1a1aa',
+                      font: { size: 11 }
+                    },
+                    grid: {
+                      color: 'rgba(255, 255, 255, 0.05)'
+                    }
+                  },
+                  x: {
+                    ticks: {
+                      color: '#a1a1aa',
+                      font: { size: 11 }
+                    },
+                    grid: {
+                      color: 'rgba(255, 255, 255, 0.05)'
+                    }
+                  }
+                }
+              }
+            });
+          }
+          
+          // Position Distribution Chart
+          const positionsCtx = document.getElementById('positionsChart');
+          if (positionsCtx && Object.keys(positionCounts).length > 0) {
+            const positions = Object.keys(positionCounts).sort((a, b) => parseInt(a) - parseInt(b));
+            const counts = positions.map(pos => positionCounts[pos]);
+            
+            // Generate colors based on position
+            const colors = positions.map(pos => {
+              const p = parseInt(pos);
+              if (p === 1) return '#facc15'; // gold
+              if (p === 2) return '#d1d5db'; // silver
+              if (p === 3) return '#fb923c'; // bronze
+              if (p <= 5) return '#4ade80'; // green
+              if (p <= 10) return '#60a5fa'; // blue
+              return '#a1a1aa'; // gray
+            });
+            
+            new Chart(positionsCtx, {
+              type: 'bar',
+              data: {
+                labels: positions.map(p => `P${p}`),
+                datasets: [{
+                  label: 'Veces',
+                  data: counts,
+                  backgroundColor: colors.map(c => c + '80'),
+                  borderColor: colors,
+                  borderWidth: 2,
+                  borderRadius: 6
+                }]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                  legend: {
+                    display: false
+                  },
+                  tooltip: {
+                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    titleColor: '#fff',
+                    bodyColor: '#fff',
+                    borderColor: team.color,
+                    borderWidth: 1,
+                    padding: 12,
+                    displayColors: false,
+                    callbacks: {
+                      label: (context) => {
+                        const total = counts.reduce((a, b) => a + b, 0);
+                        const percentage = ((context.parsed.y / total) * 100).toFixed(1);
+                        return `${context.parsed.y} carreras (${percentage}%)`;
+                      }
+                    }
+                  }
+                },
+                scales: {
+                  y: {
+                    beginAtZero: true,
+                    ticks: {
+                      color: '#a1a1aa',
+                      font: { size: 11 },
+                      stepSize: 1
+                    },
+                    grid: {
+                      color: 'rgba(255, 255, 255, 0.05)'
+                    }
+                  },
+                  x: {
+                    ticks: {
+                      color: '#a1a1aa',
+                      font: { size: 11 }
+                    },
+                    grid: {
+                      display: false
+                    }
+                  }
+                }
+              }
+            });
+          }
+        }
+        }, 100);
+        
+        // Add logout functionality
+        document.getElementById('logout-btn').addEventListener('click', () => {
+          if (confirm('¿Seguro que quieres cerrar sesión?')) {
+            localStorage.removeItem('loggedInDriverId');
+            window.location.href = '/driver-login';
+          }
+        });
+        
+        // What-If Scenario Calculator
+        const simSlider = document.getElementById('sim-races-slider');
+        if (simSlider) {
+          simSlider.addEventListener('input', (e) => {
+            const racesWon = parseInt(e.target.value);
+            const newPoints = totalPoints + (racesWon * maxPointsPerRace);
+            
+            document.getElementById('sim-races-count').textContent = racesWon;
+            document.getElementById('sim-new-points').textContent = newPoints;
+            
+            // Calculate estimated position
+            const sortedStandings = [...driverStandings].sort((a, b) => b.points - a.points);
+            let estimatedPosition = 1;
+            for (let i = 0; i < sortedStandings.length; i++) {
+              if (newPoints <= sortedStandings[i].points) {
+                estimatedPosition = i + 2;
+              }
+            }
+            
+            document.getElementById('sim-new-position').textContent = 'P' + Math.min(estimatedPosition, sortedStandings.length);
+          });
+        }
+        
+        // Profile Edit Modal
+        const editProfileBtn = document.getElementById('edit-profile-btn');
+        const editModal = document.getElementById('edit-profile-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const cancelModalBtn = document.getElementById('cancel-modal-btn');
+        const saveProfileBtn = document.getElementById('save-profile-btn');
+        
+        if (editProfileBtn && editModal) {
+          editProfileBtn.addEventListener('click', () => {
+            editModal.classList.remove('hidden');
+          });
+          
+          const closeModal = () => {
+            editModal.classList.add('hidden');
+          };
+          
+          closeModalBtn.addEventListener('click', closeModal);
+          cancelModalBtn.addEventListener('click', closeModal);
+          
+          editModal.addEventListener('click', (e) => {
+            if (e.target === editModal) closeModal();
+          });
+          
+          saveProfileBtn.addEventListener('click', () => {
+            const profileData = {
+              bio: document.getElementById('edit-bio').value,
+              favoriteQuote: document.getElementById('edit-quote').value,
+              socialMedia: {
+                instagram: document.getElementById('edit-instagram').value,
+                twitter: document.getElementById('edit-twitter').value,
+                youtube: document.getElementById('edit-youtube').value
+              }
+            };
+            
+            // Save to localStorage (temporary storage)
+            const profileKey = `driver_profile_${driver.id}`;
+            localStorage.setItem(profileKey, JSON.stringify(profileData));
+            
+            // Update driver object
+            driver.bio = profileData.bio;
+            driver.favoriteQuote = profileData.favoriteQuote;
+            driver.socialMedia = profileData.socialMedia;
+            
+            alert('¡Perfil actualizado! Los cambios se han guardado localmente.');
+            closeModal();
+            
+            // Refresh the page to show updated profile
+            location.reload();
+          });
+          
+          // Load saved profile data if exists
+          const profileKey = `driver_profile_${driver.id}`;
+          const savedProfile = localStorage.getItem(profileKey);
+          if (savedProfile) {
+            const profileData = JSON.parse(savedProfile);
+            driver.bio = profileData.bio || driver.bio;
+            driver.favoriteQuote = profileData.favoriteQuote || driver.favoriteQuote;
+            driver.socialMedia = profileData.socialMedia || driver.socialMedia;
+          }
+        }
+        
+        // Signature Customization
+        const customizeSignatureBtn = document.getElementById('customize-signature-btn');
+        const signatureModal = document.getElementById('signature-modal');
+        const closeSignatureModal = document.getElementById('close-signature-modal');
+        const signatureInput = document.getElementById('signature-input');
+        const signatureFont = document.getElementById('signature-font');
+        const signatureSize = document.getElementById('signature-size');
+        const sizeValue = document.getElementById('size-value');
+        const previewText = document.getElementById('preview-text');
+        const signatureText = document.getElementById('signature-text');
+        const saveSignatureBtn = document.getElementById('save-signature-btn');
+        const resetSignatureBtn = document.getElementById('reset-signature-btn');
+        const styleButtons = document.querySelectorAll('.signature-style-btn');
+        
+        let currentSignature = {
+          text: driver.name,
+          font: "'Brush Script MT', cursive, serif",
+          size: 5,
+          italic: true,
+          bold: false
+        };
+        
+        // Load saved signature
+        const signatureKey = `driver_signature_${driver.id}`;
+        const savedSignature = localStorage.getItem(signatureKey);
+        if (savedSignature) {
+          currentSignature = JSON.parse(savedSignature);
+          applySignature(signatureText, currentSignature);
+        }
+        
+        function applySignature(element, sig) {
+          element.textContent = sig.text;
+          element.style.fontFamily = sig.font;
+          element.style.fontSize = sig.size + 'rem';
+          element.style.fontStyle = sig.italic ? 'italic' : 'normal';
+          element.style.fontWeight = sig.bold ? 'bold' : 'normal';
+        }
+        
+        if (customizeSignatureBtn) {
+          customizeSignatureBtn.addEventListener('click', () => {
+            signatureModal.classList.remove('hidden');
+            signatureInput.value = currentSignature.text;
+            signatureFont.value = currentSignature.font;
+            signatureSize.value = currentSignature.size;
+            sizeValue.textContent = currentSignature.size;
+            applySignature(previewText, currentSignature);
+            
+            // Update style buttons
+            styleButtons.forEach(btn => {
+              const italic = btn.dataset.italic === 'true';
+              const bold = btn.dataset.bold === 'true';
+              if (italic === currentSignature.italic && bold === currentSignature.bold) {
+                btn.classList.add('active', 'border-red-500');
+              } else {
+                btn.classList.remove('active', 'border-red-500');
+              }
+            });
+          });
+          
+          const closeModal = () => {
+            signatureModal.classList.add('hidden');
+          };
+          
+          closeSignatureModal.addEventListener('click', closeModal);
+          signatureModal.addEventListener('click', (e) => {
+            if (e.target === signatureModal) closeModal();
+          });
+          
+          // Real-time preview updates
+          signatureInput.addEventListener('input', (e) => {
+            currentSignature.text = e.target.value || driver.name;
+            applySignature(previewText, currentSignature);
+          });
+          
+          signatureFont.addEventListener('change', (e) => {
+            currentSignature.font = e.target.value;
+            applySignature(previewText, currentSignature);
+          });
+          
+          signatureSize.addEventListener('input', (e) => {
+            currentSignature.size = parseFloat(e.target.value);
+            sizeValue.textContent = currentSignature.size;
+            applySignature(previewText, currentSignature);
+          });
+          
+          styleButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+              currentSignature.italic = btn.dataset.italic === 'true';
+              currentSignature.bold = btn.dataset.bold === 'true';
+              applySignature(previewText, currentSignature);
+              
+              styleButtons.forEach(b => b.classList.remove('active', 'border-red-500'));
+              btn.classList.add('active', 'border-red-500');
+            });
+          });
+          
+          saveSignatureBtn.addEventListener('click', () => {
+            localStorage.setItem(signatureKey, JSON.stringify(currentSignature));
+            applySignature(signatureText, currentSignature);
+            alert('¡Firma guardada correctamente!');
+            closeModal();
+          });
+          
+          resetSignatureBtn.addEventListener('click', () => {
+            currentSignature = {
+              text: driver.name,
+              font: "'Brush Script MT', cursive, serif",
+              size: 5,
+              italic: true,
+              bold: false
+            };
+            signatureInput.value = currentSignature.text;
+            signatureFont.value = currentSignature.font;
+            signatureSize.value = currentSignature.size;
+            sizeValue.textContent = currentSignature.size;
+            applySignature(previewText, currentSignature);
+            
+            styleButtons.forEach(btn => {
+              const italic = btn.dataset.italic === 'true';
+              const bold = btn.dataset.bold === 'true';
+              if (italic === true && bold === false) {
+                btn.classList.add('active', 'border-red-500');
+              } else {
+                btn.classList.remove('active', 'border-red-500');
+              }
+            });
+          });
+        }
+      }
+    }
+  </script>
+</Layout>

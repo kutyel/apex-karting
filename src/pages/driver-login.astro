@@ -1,0 +1,117 @@
+---
+import Layout from '../layouts/Layout.astro';
+import drivers from '../../public/data/drivers.json';
+import teams from '../../public/data/teams.json';
+
+const sortedDrivers = [...drivers].sort((a, b) => a.name.localeCompare(b.name));
+---
+
+<Layout title="Acceso Piloto - Apex Karting" description="Accede a tu perfil de piloto">
+  <div class="max-w-2xl mx-auto">
+    <div class="text-center mb-8">
+      <h1 class="text-4xl md:text-5xl font-black mb-4 bg-gradient-to-r from-red-500 to-red-400 bg-clip-text text-transparent">
+        ACCESO PILOTO
+      </h1>
+      <p class="text-zinc-400 text-lg">Selecciona tu perfil para acceder a tus estadísticas personalizadas</p>
+    </div>
+
+    <div class="bg-zinc-900/50 backdrop-blur-sm rounded-2xl p-8 border-2 border-zinc-800 shadow-xl">
+      <div class="mb-6">
+        <label for="driver-select" class="block text-sm font-bold text-zinc-400 uppercase mb-3">
+          Selecciona tu nombre
+        </label>
+        <div class="relative">
+          <select 
+            id="driver-select" 
+            class="w-full bg-zinc-800 border-2 border-zinc-700 text-white rounded-lg px-4 py-3 pr-10 focus:outline-none focus:border-red-500 transition-colors appearance-none cursor-pointer text-lg font-semibold"
+          >
+            <option value="">-- Elige un piloto --</option>
+            {sortedDrivers.map((driver) => {
+              const team = driver.teamId ? teams.find(t => t.id === driver.teamId) : null;
+              const label = driver.isReserve 
+                ? `${driver.name} (#${driver.number}) - Reserva`
+                : team 
+                  ? `${driver.name} (#${driver.number}) - ${team.name}`
+                  : `${driver.name} (#${driver.number})`;
+              
+              return (
+                <option value={driver.id}>
+                  {label}
+                </option>
+              );
+            })}
+          </select>
+          <div class="absolute right-4 top-1/2 transform -translate-y-1/2 pointer-events-none">
+            <svg class="w-5 h-5 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <button 
+        id="login-btn" 
+        disabled
+        class="w-full bg-red-600 hover:bg-red-700 disabled:bg-zinc-700 disabled:cursor-not-allowed text-white font-bold py-4 rounded-lg transition-all uppercase tracking-wide text-lg shadow-lg disabled:shadow-none"
+      >
+        Acceder a mi perfil
+      </button>
+
+      <div class="mt-6 p-4 bg-zinc-800/50 rounded-lg border border-zinc-700">
+        <p class="text-sm text-zinc-400">
+          <span class="font-bold text-red-400">💡 Nota:</span> Tu selección se guardará en este navegador para futuras visitas.
+        </p>
+      </div>
+    </div>
+
+    <!-- Driver cards preview -->
+    <div class="mt-12 grid grid-cols-2 md:grid-cols-3 gap-4">
+      {sortedDrivers.slice(0, 6).map((driver) => {
+        const team = driver.teamId ? teams.find(t => t.id === driver.teamId) : null;
+        const teamColor = driver.isReserve ? '#71717a' : (team?.color || '#71717a');
+        
+        return (
+          <div class="bg-zinc-900/50 rounded-lg p-4 border border-zinc-800 hover:border-zinc-700 transition-all">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg" style={`background: ${teamColor}20; color: ${teamColor}; border: 2px solid ${teamColor}`}>
+                {driver.number}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="font-bold text-sm truncate">{driver.name}</div>
+                <div class="text-xs text-zinc-500 truncate">{team?.name || 'Reserva'}</div>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  </div>
+
+  <script>
+    const driverSelect = document.getElementById('driver-select') as HTMLSelectElement;
+    const loginBtn = document.getElementById('login-btn') as HTMLButtonElement;
+
+    // Check if driver is already logged in
+    const loggedInDriverId = localStorage.getItem('loggedInDriverId');
+    if (loggedInDriverId) {
+      // Redirect to dashboard if already logged in
+      window.location.href = '/driver-dashboard-test';
+    }
+
+    // Enable button when driver is selected
+    driverSelect.addEventListener('change', () => {
+      loginBtn.disabled = !driverSelect.value;
+    });
+
+    // Handle login
+    loginBtn.addEventListener('click', () => {
+      const selectedDriverId = driverSelect.value;
+      if (selectedDriverId) {
+        // Save to localStorage
+        localStorage.setItem('loggedInDriverId', selectedDriverId);
+        // Redirect to dashboard
+        window.location.href = '/driver-dashboard-test';
+      }
+    });
+  </script>
+</Layout>
