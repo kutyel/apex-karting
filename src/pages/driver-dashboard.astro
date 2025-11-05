@@ -7,9 +7,6 @@ import qualifying from '../../public/data/qualifying.json';
 import races from '../../public/data/races.json';
 import circuits from '../../public/data/circuits.json';
 
-const allDrivers = driversData;
-const allResults = results;
-const allQualifying = qualifying;
 
 const countryCodeMap: Record<string, string> = {
   'ESP': 'es',
@@ -1488,8 +1485,12 @@ function getContrastColor(hex: string) {
             const racesWon = parseInt(e.target.value);
             const newPoints = totalPoints + (racesWon * maxPointsPerRace);
             
-            document.getElementById('sim-races-count').textContent = racesWon;
-            document.getElementById('sim-new-points').textContent = newPoints;
+            const simRacesCount = document.getElementById('sim-races-count');
+            const simNewPoints = document.getElementById('sim-new-points');
+            const simNewPosition = document.getElementById('sim-new-position');
+            
+            if (simRacesCount) simRacesCount.textContent = racesWon;
+            if (simNewPoints) simNewPoints.textContent = newPoints;
             
             // Calculate estimated position
             const sortedStandings = [...driverStandings].sort((a, b) => b.points - a.points);
@@ -1500,7 +1501,7 @@ function getContrastColor(hex: string) {
               }
             }
             
-            document.getElementById('sim-new-position').textContent = 'P' + Math.min(estimatedPosition, sortedStandings.length);
+            if (simNewPosition) simNewPosition.textContent = 'P' + Math.min(estimatedPosition, sortedStandings.length);
           });
         }
         
@@ -1511,7 +1512,7 @@ function getContrastColor(hex: string) {
         const cancelModalBtn = document.getElementById('cancel-modal-btn');
         const saveProfileBtn = document.getElementById('save-profile-btn');
         
-        if (editProfileBtn && editModal) {
+        if (editProfileBtn && editModal && closeModalBtn && cancelModalBtn && saveProfileBtn) {
           editProfileBtn.addEventListener('click', () => {
             editModal.classList.remove('hidden');
           });
@@ -1528,13 +1529,19 @@ function getContrastColor(hex: string) {
           });
           
           saveProfileBtn.addEventListener('click', () => {
+            const editBio = document.getElementById('edit-bio');
+            const editQuote = document.getElementById('edit-quote');
+            const editInstagram = document.getElementById('edit-instagram');
+            const editTwitter = document.getElementById('edit-twitter');
+            const editYoutube = document.getElementById('edit-youtube');
+            
             const profileData = {
-              bio: document.getElementById('edit-bio').value,
-              favoriteQuote: document.getElementById('edit-quote').value,
+              bio: editBio?.value || '',
+              favoriteQuote: editQuote?.value || '',
               socialMedia: {
-                instagram: document.getElementById('edit-instagram').value,
-                twitter: document.getElementById('edit-twitter').value,
-                youtube: document.getElementById('edit-youtube').value
+                instagram: editInstagram?.value || '',
+                twitter: editTwitter?.value || '',
+                youtube: editYoutube?.value || ''
               }
             };
             
@@ -1590,12 +1597,13 @@ function getContrastColor(hex: string) {
         // Load saved signature
         const signatureKey = `driver_signature_${driver.id}`;
         const savedSignature = localStorage.getItem(signatureKey);
-        if (savedSignature) {
+        if (savedSignature && signatureText) {
           currentSignature = JSON.parse(savedSignature);
           applySignature(signatureText, currentSignature);
         }
         
         function applySignature(element, sig) {
+          if (!element) return;
           element.textContent = sig.text;
           element.style.fontFamily = sig.font;
           element.style.fontSize = sig.size + 'rem';
@@ -1603,7 +1611,7 @@ function getContrastColor(hex: string) {
           element.style.fontWeight = sig.bold ? 'bold' : 'normal';
         }
         
-        if (customizeSignatureBtn) {
+        if (customizeSignatureBtn && signatureModal && signatureInput && signatureFont && signatureSize && sizeValue && previewText) {
           customizeSignatureBtn.addEventListener('click', () => {
             signatureModal.classList.remove('hidden');
             signatureInput.value = currentSignature.text;
@@ -1628,7 +1636,9 @@ function getContrastColor(hex: string) {
             signatureModal.classList.add('hidden');
           };
           
-          closeSignatureModal.addEventListener('click', closeModal);
+          if (closeSignatureModal) {
+            closeSignatureModal.addEventListener('click', closeModal);
+          }
           signatureModal.addEventListener('click', (e) => {
             if (e.target === signatureModal) closeModal();
           });
@@ -1661,14 +1671,17 @@ function getContrastColor(hex: string) {
             });
           });
           
-          saveSignatureBtn.addEventListener('click', () => {
-            localStorage.setItem(signatureKey, JSON.stringify(currentSignature));
-            applySignature(signatureText, currentSignature);
-            alert('¡Firma guardada correctamente!');
-            closeModal();
-          });
+          if (saveSignatureBtn) {
+            saveSignatureBtn.addEventListener('click', () => {
+              localStorage.setItem(signatureKey, JSON.stringify(currentSignature));
+              applySignature(signatureText, currentSignature);
+              alert('¡Firma guardada correctamente!');
+              closeModal();
+            });
+          }
           
-          resetSignatureBtn.addEventListener('click', () => {
+          if (resetSignatureBtn) {
+            resetSignatureBtn.addEventListener('click', () => {
             currentSignature = {
               text: driver.name,
               font: "'Brush Script MT', cursive, serif",
@@ -1691,7 +1704,8 @@ function getContrastColor(hex: string) {
                 btn.classList.remove('active', 'border-red-500');
               }
             });
-          });
+            });
+          }
         }
       }
     }
