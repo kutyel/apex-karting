@@ -228,8 +228,8 @@ import Layout from '../layouts/Layout.astro';
     }
   }
 
-  function calculatePoints(position: number, dnf: boolean = false): number {
-    if (dnf) return 0;
+  function calculatePoints(position: number, dnf: boolean = false, dns: boolean = false): number {
+    if (dnf || dns) return 0;
     if (position > 0 && position <= POINTS_SYSTEM.length) {
       return POINTS_SYSTEM[position - 1];
     }
@@ -280,20 +280,24 @@ import Layout from '../layouts/Layout.astro';
     resultsDiv.innerHTML = raceResults.map((result, index) => {
       const driver = drivers.find(d => d.id === result.driverId);
       const team = teams.find(t => t.id === (result.teamId || driver?.teamId));
-      const points = calculatePoints(index + 1, result.dnf);
+      const points = calculatePoints(index + 1, result.dnf, result.dns);
+      const statusClass = result.dnf || result.dns ? 'border-red-700' : 'border-green-700';
+      const statusText = result.dns ? 'DNS' : result.dnf ? 'DNF' : index + 1;
+      const statusColor = result.dnf || result.dns ? 'text-red-500' : 'text-yellow-500';
+      const pointsColor = result.dnf || result.dns ? 'text-red-500' : 'text-green-500';
       
       return `
-        <div class="driver-card bg-zinc-900 p-3 rounded border-2 ${result.dnf ? 'border-red-700' : 'border-green-700'} cursor-move hover:border-green-500 transition-all" data-driver-id="${driver?.id}" data-team-id="${result.teamId || driver?.teamId}">
+        <div class="driver-card bg-zinc-900 p-3 rounded border-2 ${statusClass} cursor-move hover:border-green-500 transition-all" data-driver-id="${driver?.id}" data-team-id="${result.teamId || driver?.teamId}">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-3">
-              <div class="text-2xl font-black ${result.dnf ? 'text-red-500' : 'text-yellow-500'}">${result.dnf ? 'DNF' : index + 1}</div>
+              <div class="text-2xl font-black ${statusColor}">${statusText}</div>
               <div>
                 <div class="font-bold">#${driver?.number} ${driver?.name}</div>
                 <div class="text-xs" style="color: ${team?.color}">${team?.name}</div>
               </div>
             </div>
             <div class="text-right">
-              <div class="text-xl font-black ${result.dnf ? 'text-red-500' : 'text-green-500'}">${points}</div>
+              <div class="text-xl font-black ${pointsColor}">${points}</div>
               <div class="text-xs text-zinc-400">points</div>
             </div>
           </div>
@@ -352,8 +356,9 @@ import Layout from '../layouts/Layout.astro';
     const detailsContent = document.getElementById('raceDetailsContent')!;
     detailsContent.innerHTML = raceResults.map(result => {
       const driver = drivers.find(d => d.id === result.driverId);
+      const isReserve = driver?.isReserve || false;
       return `
-        <div class="grid grid-cols-3 gap-4 items-center bg-zinc-900 p-3 rounded">
+        <div class="grid grid-cols-${isReserve ? '3' : '4'} gap-4 items-center bg-zinc-900 p-3 rounded">
           <div class="font-bold">#${driver?.number} ${driver?.name}</div>
           <div>
             <label class="block text-xs text-zinc-400 mb-1">Fastest Lap</label>
@@ -364,6 +369,12 @@ import Layout from '../layouts/Layout.astro';
             <input type="checkbox" class="w-4 h-4" data-driver-id="${result.driverId}" data-field="dnf" ${result.dnf ? 'checked' : ''} />
             <label class="text-sm text-red-500">DNF</label>
           </div>
+          ${!isReserve ? `
+          <div class="flex items-center gap-2">
+            <input type="checkbox" class="w-4 h-4" data-driver-id="${result.driverId}" data-field="dns" ${result.dns ? 'checked' : ''} />
+            <label class="text-sm text-orange-500">DNS</label>
+          </div>
+          ` : ''}
         </div>
       `;
     }).join('');
@@ -393,7 +404,8 @@ import Layout from '../layouts/Layout.astro';
         position,
         points,
         fastestLap: existingResult?.fastestLap || false,
-        dnf: existingResult?.dnf || false
+        dnf: existingResult?.dnf || false,
+        dns: existingResult?.dns || false
       });
     });
     
@@ -466,7 +478,7 @@ import Layout from '../layouts/Layout.astro';
     const detailsContent = document.getElementById('raceDetailsContent')!;
     const inputs = detailsContent.querySelectorAll('input');
     
-    // Update fastest laps and DNF status from details section
+    // Update fastest laps and DNF/DNS status from details section
     inputs.forEach(input => {
       const driverId = parseInt(input.getAttribute('data-driver-id')!);
       const field = input.getAttribute('data-field');
@@ -483,7 +495,17 @@ import Layout from '../layouts/Layout.astro';
             results[resultIndex].points = 0;
           } else {
             // Recalculate points based on position
-            results[resultIndex].points = calculatePoints(results[resultIndex].position, false);
+            results[resultIndex].points = calculatePoints(results[resultIndex].position, false, results[resultIndex].dns || false);
+          }
+        } else if (field === 'dns') {
+          const isDns = (input as HTMLInputElement).checked;
+          results[resultIndex].dns = isDns;
+          // If DNS, set points to 0
+          if (isDns) {
+            results[resultIndex].points = 0;
+          } else {
+            // Recalculate points based on position
+            results[resultIndex].points = calculatePoints(results[resultIndex].position, results[resultIndex].dnf || false, false);
           }
         }
       }
@@ -504,8 +526,8 @@ import Layout from '../layouts/Layout.astro';
       }
     });
     
-    // Award +1 point for fastest lap (only if they finished and not DNF)
-    if (fastestResult && !fastestResult.dnf && fastestResult.points !== undefined) {
+    // Award +1 point for fastest lap (only if they finished and not DNF/DNS)
+    if (fastestResult && !fastestResult.dnf && !fastestResult.dns && fastestResult.points !== undefined) {
       fastestResult.points += 1;
     }
     
