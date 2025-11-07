@@ -6,6 +6,8 @@ import drivers from '../../../public/data/drivers.json';
 import teams from '../../../public/data/teams.json';
 import results from '../../../public/data/results.json';
 
+export const prerender = true;
+
 export async function getStaticPaths() {
   return racesData.map((race: any) => ({
     params: { id: race.id.toString() },

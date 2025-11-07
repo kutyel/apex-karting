@@ -5,6 +5,8 @@ import teamsData from '../../../public/data/teams.json';
 import results from '../../../public/data/results.json';
 import qualifying from '../../../public/data/qualifying.json';
 
+export const prerender = true;
+
 export async function getStaticPaths() {
   return teamsData.map((team: any) => ({
     params: { id: team.id.toString() },

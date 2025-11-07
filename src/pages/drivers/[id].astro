@@ -7,6 +7,8 @@ import qualifying from '../../../public/data/qualifying.json';
 import races from '../../../public/data/races.json';
 import circuits from '../../../public/data/circuits.json';
 
+export const prerender = true;
+
 export async function getStaticPaths() {
   return driversData.map((driver: any) => ({
     params: { id: driver.id.toString() },

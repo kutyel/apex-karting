@@ -17,7 +17,11 @@ const qualifyingByRace = completedRaces.map((race: any) => {
     .map((q: any) => {
       const driver = drivers.find((d: any) => d.id === q.driverId);
       const team = teams.find((t: any) => t.id === driver?.teamId);
-      return { ...q, driver, team };
+      // Use gray color for reserve drivers or when team is not found
+      const displayTeam = !team || driver?.isReserve 
+        ? { id: 0, color: '#71717a', name: 'Reserva' }
+        : team;
+      return { ...q, driver, team: displayTeam };
     })
     .sort((a: any, b: any) => {
       // DNF drivers go to the back
@@ -33,8 +37,12 @@ const qualifyingByRace = completedRaces.map((race: any) => {
 const polePositions = drivers.map((driver: any) => {
   const poles = qualifying.filter((q: any) => q.driverId === driver.id && q.position === 1 && !q.dnf).length;
   const team = teams.find((t: any) => t.id === driver.teamId);
+  // Use gray color for reserve drivers or when team is not found
+  const displayTeam = !team || driver.isReserve 
+    ? { id: 0, color: '#71717a', name: 'Reserva' }
+    : team;
   
-  return { ...driver, team, poles };
+  return { ...driver, team: displayTeam, poles };
 }).sort((a: any, b: any) => b.poles - a.poles);
 ---
 
