@@ -78,6 +78,45 @@ const nextRaceCircuit = nextRace ? circuits.find((c: any) => c.id === nextRace.c
               <div class="mt-1">{typeof nextRaceCircuit.length === 'number' ? `${nextRaceCircuit.length}km` : nextRaceCircuit.length} • {nextRaceCircuit.turns} curvas</div>
             </div>
           )}
+          {nextRace.date !== 'Fecha por detallar' && (
+            <div class="mt-4 mb-2">
+              <div class="flex items-center gap-2 mb-3">
+                <div class="h-px flex-1 bg-gradient-to-r from-transparent via-red-500/30 to-transparent"></div>
+                <div class="text-red-500 text-xs font-bold uppercase tracking-wider">Cuenta Atrás</div>
+                <div class="h-px flex-1 bg-gradient-to-r from-transparent via-red-500/30 to-transparent"></div>
+              </div>
+              <div id="countdown" data-race-date={nextRace.date} class="grid grid-cols-4 gap-3">
+                <div class="relative group">
+                  <div class="absolute inset-0 bg-gradient-to-br from-red-500/20 to-transparent rounded-lg blur-sm group-hover:blur-md transition-all"></div>
+                  <div class="relative bg-zinc-800/80 backdrop-blur-sm rounded-lg p-3 border border-zinc-700/50 group-hover:border-red-500/50 transition-all">
+                    <div class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-br from-red-400 to-red-600 tabular-nums" id="months">0</div>
+                    <div class="text-[10px] font-semibold text-zinc-500 uppercase tracking-wide mt-1">Meses</div>
+                  </div>
+                </div>
+                <div class="relative group">
+                  <div class="absolute inset-0 bg-gradient-to-br from-red-500/20 to-transparent rounded-lg blur-sm group-hover:blur-md transition-all"></div>
+                  <div class="relative bg-zinc-800/80 backdrop-blur-sm rounded-lg p-3 border border-zinc-700/50 group-hover:border-red-500/50 transition-all">
+                    <div class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-br from-red-400 to-red-600 tabular-nums" id="days">0</div>
+                    <div class="text-[10px] font-semibold text-zinc-500 uppercase tracking-wide mt-1">Días</div>
+                  </div>
+                </div>
+                <div class="relative group">
+                  <div class="absolute inset-0 bg-gradient-to-br from-red-500/20 to-transparent rounded-lg blur-sm group-hover:blur-md transition-all"></div>
+                  <div class="relative bg-zinc-800/80 backdrop-blur-sm rounded-lg p-3 border border-zinc-700/50 group-hover:border-red-500/50 transition-all">
+                    <div class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-br from-red-400 to-red-600 tabular-nums" id="hours">0</div>
+                    <div class="text-[10px] font-semibold text-zinc-500 uppercase tracking-wide mt-1">Horas</div>
+                  </div>
+                </div>
+                <div class="relative group">
+                  <div class="absolute inset-0 bg-gradient-to-br from-red-500/20 to-transparent rounded-lg blur-sm group-hover:blur-md transition-all"></div>
+                  <div class="relative bg-zinc-800/80 backdrop-blur-sm rounded-lg p-3 border border-zinc-700/50 group-hover:border-red-500/50 transition-all">
+                    <div class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-br from-red-400 to-red-600 tabular-nums countdown-pulse" id="seconds">0</div>
+                    <div class="text-[10px] font-semibold text-zinc-500 uppercase tracking-wide mt-1">Segundos</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
           <a href={`/races/${nextRace.id}`} class="inline-block mt-4 px-4 py-2 bg-red-600 hover:bg-red-700 rounded font-bold text-sm transition-colors">
             Ver Detalles
           </a>
@@ -110,3 +149,123 @@ const nextRaceCircuit = nextRace ? circuits.find((c: any) => c.id === nextRace.c
     </div>
   </div>
 </Layout>
+
+<style>
+  @keyframes pulse-subtle {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+  
+  .countdown-pulse {
+    animation: pulse-subtle 1s ease-in-out infinite;
+  }
+  
+  @keyframes flip-in {
+    0% { transform: rotateX(90deg); opacity: 0; }
+    100% { transform: rotateX(0); opacity: 1; }
+  }
+  
+  .countdown-flip {
+    animation: flip-in 0.3s ease-out;
+  }
+</style>
+
+<script>
+  interface CountdownState {
+    months: number;
+    days: number;
+    hours: number;
+    seconds: number;
+  }
+
+  let previousState: CountdownState = { months: 0, days: 0, hours: 0, seconds: 0 };
+
+  function padZero(num: number): string {
+    return num.toString().padStart(2, '0');
+  }
+
+  function updateElement(id: string, value: number, shouldAnimate: boolean = false): void {
+    const element = document.getElementById(id);
+    if (!element) return;
+    
+    const newValue = padZero(value);
+    if (element.textContent !== newValue) {
+      if (shouldAnimate) {
+        element.classList.remove('countdown-flip');
+        void element.offsetWidth; // Trigger reflow
+        element.classList.add('countdown-flip');
+      }
+      element.textContent = newValue;
+    }
+  }
+
+  function updateCountdown(): void {
+    const countdownElement = document.getElementById('countdown');
+    if (!countdownElement) return;
+
+    const raceDateStr = countdownElement.getAttribute('data-race-date');
+    if (!raceDateStr || raceDateStr === 'Fecha por detallar') return;
+
+    try {
+      // Parse date format: "06/12/2025 19:30" (DD/MM/YYYY HH:MM)
+      const [datePart, timePart] = raceDateStr.split(' ');
+      const [day, month, year] = datePart.split('/').map(Number);
+      const [hour, minute] = timePart.split(':').map(Number);
+      
+      // Create date object (months are 0-indexed in JS)
+      const raceDate = new Date(year, month - 1, day, hour, minute, 0);
+      const now = new Date();
+      
+      const diff = raceDate.getTime() - now.getTime();
+      
+      if (diff <= 0) {
+        updateElement('months', 0);
+        updateElement('days', 0);
+        updateElement('hours', 0);
+        updateElement('seconds', 0);
+        return;
+      }
+      
+      // More accurate calculation using actual date differences
+      let tempDate = new Date(now);
+      
+      // Calculate months
+      let months = 0;
+      while (tempDate.getMonth() !== raceDate.getMonth() || 
+             tempDate.getFullYear() !== raceDate.getFullYear()) {
+        tempDate.setMonth(tempDate.getMonth() + 1);
+        if (tempDate <= raceDate) months++;
+        else { tempDate.setMonth(tempDate.getMonth() - 1); break; }
+      }
+      
+      // Calculate remaining time
+      const remainingDiff = raceDate.getTime() - tempDate.getTime();
+      const totalSeconds = Math.floor(remainingDiff / 1000);
+      const totalMinutes = Math.floor(totalSeconds / 60);
+      const totalHours = Math.floor(totalMinutes / 60);
+      const days = Math.floor(totalHours / 24);
+      const hours = totalHours % 24;
+      const seconds = totalSeconds % 60;
+      
+      // Update with animation on change
+      const shouldAnimateMonths = previousState.months !== months;
+      const shouldAnimateDays = previousState.days !== days;
+      const shouldAnimateHours = previousState.hours !== hours;
+      
+      updateElement('months', months, shouldAnimateMonths);
+      updateElement('days', days, shouldAnimateDays);
+      updateElement('hours', hours, shouldAnimateHours);
+      updateElement('seconds', seconds, false); // Seconds always change, no animation
+      
+      previousState = { months, days, hours, seconds };
+    } catch (error) {
+      console.error('Error updating countdown:', error);
+    }
+  }
+  
+  // Update immediately on page load
+  updateCountdown();
+  
+  // Update every second
+  setInterval(updateCountdown, 1000);
+</script>
