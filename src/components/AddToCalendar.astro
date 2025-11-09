@@ -1,0 +1,141 @@
+---
+interface Props {
+  title: string;
+  description: string;
+  location: string;
+  startDate: string;
+  duration?: number;
+}
+
+const { title, description, location, startDate, duration = 2 } = Astro.props;
+
+const isValidDate = startDate && !startDate.toLowerCase().includes('fecha');
+
+let googleUrl = '';
+let outlookUrl = '';
+let icsData = '';
+
+if (isValidDate) {
+  // Parse the date string DD/MM/YYYY HH:MM
+  const [datePart, timePart] = startDate.split(' ');
+  const [day, month, year] = datePart.split('/');
+  const [hours, minutes] = timePart.split(':');
+  
+  const start = new Date(parseInt(year), parseInt(month) - 1, parseInt(day), parseInt(hours), parseInt(minutes));
+  const end = new Date(start.getTime() + duration * 60 * 60 * 1000);
+  
+  // Format for Google Calendar (yyyyMMddTHHmmss)
+  const formatGoogleDate = (date: Date) => {
+    return date.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  };
+  
+  const startFormatted = formatGoogleDate(start);
+  const endFormatted = formatGoogleDate(end);
+  
+  // Google Calendar URL
+  googleUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&details=${encodeURIComponent(description)}&location=${encodeURIComponent(location)}&dates=${startFormatted}/${endFormatted}`;
+  
+  // Outlook/Office 365 URL
+  outlookUrl = `https://outlook.office.com/calendar/0/deeplink/compose?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(description)}&location=${encodeURIComponent(location)}&startdt=${start.toISOString()}&enddt=${end.toISOString()}`;
+  
+  // ICS file data (for Apple Calendar)
+  icsData = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Apex Karting//ES
+BEGIN:VEVENT
+DTSTART:${startFormatted}
+DTEND:${endFormatted}
+SUMMARY:${title}
+DESCRIPTION:${description}
+LOCATION:${location}
+END:VEVENT
+END:VCALENDAR`;
+}
+---
+
+{isValidDate && (
+  <button
+    class="add-to-calendar-btn flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-bold text-sm transition-colors"
+    data-google-url={googleUrl}
+    data-outlook-url={outlookUrl}
+    data-ics-data={icsData}
+    data-title={title}
+  >
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+    </svg>
+    Añadir al calendario
+  </button>
+)}
+
+<script>
+  function detectPlatform(): 'ios' | 'android' | 'mac' | 'windows' | 'other' {
+    const userAgent = navigator.userAgent.toLowerCase();
+    const platform = navigator.platform?.toLowerCase() || '';
+    
+    if (/iphone|ipad|ipod/.test(userAgent)) return 'ios';
+    if (/android/.test(userAgent)) return 'android';
+    if (/mac/.test(platform) || /macintosh/.test(userAgent)) return 'mac';
+    if (/win/.test(platform) || /windows/.test(userAgent)) return 'windows';
+    return 'other';
+  }
+
+  function downloadICS(icsData: string, filename: string): void {
+    const blob = new Blob([icsData], { type: 'text/calendar;charset=utf-8' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(link.href);
+  }
+
+  document.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const button = target.closest('.add-to-calendar-btn') as HTMLButtonElement;
+    
+    if (button) {
+      e.preventDefault();
+      e.stopPropagation();
+      
+      const googleUrl = button.getAttribute('data-google-url');
+      const outlookUrl = button.getAttribute('data-outlook-url');
+      const icsData = button.getAttribute('data-ics-data');
+      const title = button.getAttribute('data-title') || 'event';
+      
+      const platform = detectPlatform();
+      
+      switch (platform) {
+        case 'ios':
+        case 'mac':
+          // Apple devices - download ICS file
+          if (icsData) {
+            downloadICS(icsData, `${title.replace(/\s+/g, '_')}.ics`);
+          }
+          break;
+          
+        case 'android':
+          // Android - Google Calendar
+          if (googleUrl) {
+            window.open(googleUrl, '_blank', 'noopener,noreferrer');
+          }
+          break;
+          
+        case 'windows':
+          // Windows -  Outlook
+          if (outlookUrl) {
+            window.open(outlookUrl, '_blank', 'noopener,noreferrer');
+          }
+          break;
+          
+        default:
+          // Other platforms - Google Calendar
+          if (googleUrl) {
+            window.open(googleUrl, '_blank', 'noopener,noreferrer');
+          }
+          break;
+      }
+    }
+  });
+</script>
