@@ -95,7 +95,7 @@ const sortedDrivers = [...drivers].sort((a, b) => a.name.localeCompare(b.name));
     const loggedInDriverId = localStorage.getItem('loggedInDriverId');
     if (loggedInDriverId) {
       // Redirect to dashboard if already logged in
-      window.location.href = '/driver-dashboard-test';
+      window.location.href = '/driver-dashboard';
     }
 
     // Enable button when driver is selected
@@ -110,7 +110,7 @@ const sortedDrivers = [...drivers].sort((a, b) => a.name.localeCompare(b.name));
         // Save to localStorage
         localStorage.setItem('loggedInDriverId', selectedDriverId);
         // Redirect to dashboard
-        window.location.href = '/driver-dashboard-test';
+        window.location.href = '/driver-dashboard';
       }
     });
   </script>
