@@ -98,7 +98,7 @@ const driversByTeam = teams.map((team: any) => ({
         {drivers.map((driver: any) => (
           <a 
             href={`/drivers/${driver.id}`} 
-            class={`driver-card bg-zinc-900 rounded-lg overflow-hidden border-2 border-zinc-800 transition-all group ${driver.number === 33 ? 'driver-33-easter' : ''}`}
+            class={`driver-card bg-zinc-900 rounded-lg overflow-hidden border-2 border-zinc-800 transition-all group f1-card ${driver.number === 33 ? 'driver-33-easter' : ''}`}
             style={`--team-color: ${driver.team?.color}`}
             data-driver-number={driver.number}
           >

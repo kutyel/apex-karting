@@ -21,7 +21,7 @@ const nextRaceId = nextRace?.id;
   <div class="space-y-4 md:space-y-6">
     {racesWithCircuits.map((race: any) => (
       <div class={`bg-zinc-900 rounded-lg overflow-hidden border-2 ${race.status === 'completed' ? 'border-green-900' : 'border-zinc-800'}`}>
-        <a href={`/races/${race.id}`} class="block hover:border-red-600 transition-all group">
+        <a href={`/races/${race.id}`} class="block hover:border-red-600 transition-all group f1-card">
         <!-- Mobile Layout -->
         <div class="md:hidden p-4">
           <div class="flex items-start gap-4 mb-3">
