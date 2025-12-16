@@ -9,64 +9,56 @@
   },
   {
     "id": 2,
-    "name": "La Vila Grand Prix",
-    "circuitId": 7,
-    "date": "Fecha por detallar",
+    "name": "Villafranqueza Grand Prix",
+    "circuitId": 2,
+    "date": "16/01/2026 19:30",
     "round": 2,
     "status": "upcoming"
   },
   {
     "id": 3,
-    "name": "Villafranqueza Grand Prix",
-    "circuitId": 2,
+    "name": "Karting Iglesias Grand Prix",
+    "circuitId": 4,
     "date": "Fecha por detallar",
     "round": 3,
     "status": "upcoming"
   },
   {
     "id": 4,
-    "name": "Karting Iglesias Grand Prix",
-    "circuitId": 4,
+    "name": "Finestrat Grand Prix",
+    "circuitId": 6,
     "date": "Fecha por detallar",
     "round": 4,
     "status": "upcoming"
   },
   {
     "id": 5,
-    "name": "Finestrat Grand Prix",
-    "circuitId": 6,
+    "name": "Orihuela Costa Grand Prix",
+    "circuitId": 9,
     "date": "Fecha por detallar",
     "round": 5,
     "status": "upcoming"
   },
   {
     "id": 6,
-    "name": "Orihuela Costa Grand Prix",
-    "circuitId": 9,
+    "name": "San Vicente Electric Grand Prix",
+    "circuitId": 3,
     "date": "Fecha por detallar",
     "round": 6,
     "status": "upcoming"
   },
   {
     "id": 7,
-    "name": "San Vicente Electric Grand Prix",
-    "circuitId": 3,
-    "date": "Fecha por detallar",
-    "round": 7,
-    "status": "upcoming"
-  },
-  {
-    "id": 8,
     "name": "Villena Grand Prix",
-    "circuitId": 8,
+    "circuitId": 7,
     "date": "Fecha por detallar",
     "round": 8,
     "status": "upcoming"
   },
   {
-    "id": 9,
+    "id": 8,
     "name": "OrioKart Grand Prix",
-    "circuitId": 5,
+    "circuitId": 8,
     "date": "Fecha por detallar",
     "round": 9,
     "status": "upcoming"
