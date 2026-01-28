@@ -61,7 +61,7 @@
     "image": "/images/drivers/tato.jpg",
     "isReserve": false,
     "bio": "",
-    "imagePosition": "50% 40%"
+    "imagePosition": "50% 50%"
   },
   {
     "id": 7,
@@ -145,7 +145,7 @@
     "teamId": 4,
     "nationality": "ESP",
     "image": "/images/drivers/beti.png",
-    "imagePosition": "50% 17%",
+    "imagePosition": "50% 8%",
     "isReserve": false,
     "bio": ""
   }
