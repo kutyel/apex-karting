@@ -54,13 +54,14 @@
   },
   {
     "id": 6,
-    "name": "Ethan Schultz",
-    "number": 33,
-    "teamId": 4,
-    "nationality": "USA",
-    "image": "",
+    "name": "Tato",
+    "number": 89,
+    "teamId": 6,
+    "nationality": "ESP",
+    "image": "/images/drivers/tato.jpg",
     "isReserve": false,
-    "bio": ""
+    "bio": "",
+    "imagePosition": "50% 40%"
   },
   {
     "id": 7,
@@ -88,11 +89,11 @@
     "id": 9,
     "name": "Diego Paterno",
     "number": 67,
-    "teamId": 6,
+    "teamId": null,
     "nationality": "BEL",
     "image": "/images/drivers/davidp.jpeg",
     "imagePosition": "50% 10%",
-    "isReserve": false,
+    "isReserve": true,
     "bio": ""
   },
   {
@@ -141,11 +142,11 @@
     "id": 15,
     "name": "Beti",
     "number": 15,
-    "teamId": null,
+    "teamId": 4,
     "nationality": "ESP",
-    "image": "/images/drivers/beti.jpg",
+    "image": "/images/drivers/beti.png",
     "imagePosition": "50% 17%",
-    "isReserve": true,
+    "isReserve": false,
     "bio": ""
   }
 ]
