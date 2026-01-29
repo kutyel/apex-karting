@@ -98,5 +98,95 @@
     "fastestLap": "1:00.558",
     "dnf": false,
     "dns": false
+  },
+  {
+    "raceId": 2,
+    "driverId": 2,
+    "teamId": 1,
+    "position": 1,
+    "points": 15,
+    "fastestLap": "0:42:907",
+    "dnf": false,
+    "dns": false
+  },
+  {
+    "raceId": 2,
+    "driverId": 7,
+    "teamId": 3,
+    "position": 2,
+    "points": 12,
+    "fastestLap": "0:43:456",
+    "dnf": false,
+    "dns": false
+  },
+  {
+    "raceId": 2,
+    "driverId": 10,
+    "teamId": 2,
+    "position": 3,
+    "points": 10,
+    "fastestLap": "0:45:754",
+    "dnf": false,
+    "dns": false
+  },
+  {
+    "raceId": 2,
+    "driverId": 4,
+    "teamId": 4,
+    "position": 4,
+    "points": 8,
+    "fastestLap": "0:44:907",
+    "dnf": false,
+    "dns": false
+  },
+  {
+    "raceId": 2,
+    "driverId": 8,
+    "teamId": 3,
+    "position": 5,
+    "points": 6,
+    "fastestLap": "0:45:207",
+    "dnf": false,
+    "dns": false
+  },
+  {
+    "raceId": 2,
+    "driverId": 15,
+    "teamId": 4,
+    "position": 6,
+    "points": 4,
+    "fastestLap": "0:44:916",
+    "dnf": false,
+    "dns": false
+  },
+  {
+    "raceId": 2,
+    "driverId": 1,
+    "teamId": 1,
+    "position": 7,
+    "points": 2,
+    "fastestLap": "0:47:385",
+    "dnf": false,
+    "dns": false
+  },
+  {
+    "raceId": 2,
+    "driverId": 3,
+    "teamId": 2,
+    "position": 8,
+    "points": 1,
+    "fastestLap": "0:43:150",
+    "dnf": false,
+    "dns": false
+  },
+  {
+    "raceId": 2,
+    "driverId": 6,
+    "teamId": 6,
+    "position": 9,
+    "points": 0,
+    "fastestLap": "0:48:132",
+    "dnf": false,
+    "dns": false
   }
 ]
