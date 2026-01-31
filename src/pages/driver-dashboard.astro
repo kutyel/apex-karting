@@ -1133,6 +1133,12 @@ import Layout from '../layouts/Layout.astro';
               const minutes = parseInt(parts[0]);
               const seconds = parseFloat(parts[1]);
               return minutes * 60 + seconds;
+            } else if (parts.length === 3) {
+              // Handle malformed format like "0:44:069" -> "0:44.069"
+              const minutes = parseInt(parts[0]);
+              const seconds = parseFloat(parts[1]);
+              const milliseconds = parseInt(parts[2]);
+              return minutes * 60 + seconds + milliseconds / 1000;
             } else {
               return parseFloat(timeStr);
             }
