@@ -46,17 +46,17 @@
     "id": 5,
     "name": "Álvaro Sánchez",
     "number": 6,
-    "teamId": 5,
+    "teamId": null,
     "nationality": "ESP",
     "image": "",
-    "isReserve": false,
+    "isReserve": true,
     "bio": ""
   },
   {
     "id": 6,
     "name": "Tato",
     "number": 89,
-    "teamId": 6,
+    "teamId": 5,
     "nationality": "ESP",
     "image": "/images/drivers/tato.jpg",
     "isReserve": false,
@@ -91,7 +91,7 @@
     "number": 67,
     "teamId": null,
     "nationality": "BEL",
-    "image": "/images/drivers/davidp.jpeg",
+    "image": "/images/drivers/diegop.jpeg",
     "imagePosition": "50% 10%",
     "isReserve": true,
     "bio": ""
@@ -111,7 +111,7 @@
     "id": 11,
     "name": "Lenny Machuca",
     "number": 14,
-    "teamId": 5,
+    "teamId": 6,
     "nationality": "ESP",
     "image": "",
     "isReserve": false,
@@ -146,6 +146,17 @@
     "nationality": "ESP",
     "image": "/images/drivers/beti.jpg",
     "imagePosition": "50% 8%",
+    "isReserve": false,
+    "bio": ""
+  },
+    {
+    "id": 16,
+    "name": "David Paterno",
+    "number": 51,
+    "teamId": 5,
+    "nationality": "ITL",
+    "image": "/images/drivers/davidp.jpeg",
+    "imagePosition": "70% 22%",
     "isReserve": false,
     "bio": ""
   }
