@@ -17,11 +17,11 @@
   },
   {
     "id": 3,
-    "name": "Karting Iglesias Grand Prix",
+    "name": "Karting Gilesias Grand Prix",
     "circuitId": 4,
     "date": "12/03/2026 19:00",
     "round": 3,
-    "status": "upcoming"
+    "status": "completed"
   },
   {
     "id": 4,
