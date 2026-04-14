@@ -149,7 +149,7 @@
     "isReserve": false,
     "bio": ""
   },
-    {
+  {
     "id": 16,
     "name": "David Paterno",
     "number": 51,
@@ -158,6 +158,17 @@
     "image": "/images/drivers/davidp.jpeg",
     "imagePosition": "70% 22%",
     "isReserve": false,
+    "bio": ""
+  },
+  {
+    "id": 17,
+    "name": "Cristian Lillo",
+    "number": 10,
+    "teamId": null,
+    "nationality": "ESP",
+    "image": "/images/drivers/cristianl.jpg",
+    "imagePosition": "70% 11%",
+    "isReserve": true,
     "bio": ""
   }
 ]
