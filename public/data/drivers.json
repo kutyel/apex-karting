@@ -111,21 +111,21 @@
     "id": 11,
     "name": "Lenny Machuca",
     "number": 14,
-    "teamId": 6,
+    "teamId": null,
     "nationality": "ESP",
     "image": "",
-    "isReserve": false,
+    "isReserve": true,
     "bio": ""
   },
   {
     "id": 12,
     "name": "Mael Machuca",
     "number": 9,
-    "teamId": 6,
+    "teamId": null,
     "nationality": "ESP",
     "image": "/images/drivers/maelm.jpg",
     "imagePosition": "50% 50%",
-    "isReserve": false
+    "isReserve": true
   },
   {
     "id": 13,
@@ -164,11 +164,22 @@
     "id": 17,
     "name": "Cristian Lillo",
     "number": 10,
-    "teamId": null,
+    "teamId": 6,
     "nationality": "ESP",
     "image": "/images/drivers/cristianl.jpg",
-    "imagePosition": "70% 11%",
-    "isReserve": true,
+    "imagePosition": "80% 22%",
+    "isReserve": false,
+    "bio": ""
+  },
+  {
+    "id": 18,
+    "name": "Vicente Bevià",
+    "number": 25,
+    "teamId": 6,
+    "nationality": "ESP",
+    "image": "/images/drivers/vicenteb.jpg",
+    "imagePosition": "70% 17%",
+    "isReserve": false,
     "bio": ""
   }
 ]
