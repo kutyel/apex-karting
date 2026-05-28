@@ -28,7 +28,7 @@
     "name": "San Vicente Electric Grand Prix",
     "circuitId": 3,
     "date": "20/05/2026 19:20",
-    "round": 6,
+    "round": 4,
     "status": "completed"
   },
   {
@@ -44,7 +44,7 @@
     "name": "Finestrat Grand Prix",
     "circuitId": 6,
     "date": "Fecha por detallar",
-    "round": 4,
+    "round": 6,
     "status": "upcoming"
   },
   {
@@ -52,7 +52,7 @@
     "name": "Villena Grand Prix",
     "circuitId": 7,
     "date": "Fecha por detallar",
-    "round": 8,
+    "round": 7,
     "status": "upcoming"
   },
   {
@@ -60,7 +60,7 @@
     "name": "OrioKart Grand Prix",
     "circuitId": 8,
     "date": "Fecha por detallar",
-    "round": 9,
+    "round": 8,
     "status": "upcoming"
   }
 ]
